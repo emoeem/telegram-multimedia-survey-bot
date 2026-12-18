@@ -100,3 +100,20 @@ D1 修复验证点：0107 索引已实证在生产（探针）；下一验证 = 
 用户继续反馈「默认都要可折叠、点击展开」：手风琴展开状态此前绑在 packId（选中包）上：选中包常驻展开且收不起。改为 expandedPackId 驱动渲染（与选中解耦）：默认全部折叠，点击展开并选中该包，再点收起（选中保留），换卡自动收起上一张。IAB 生产实测：默认展开 0 → 点开 1 → 收起 0。
 
 发布链：dd1618a → trial 规格适配（先点包卡展开再选身份，1102000）→ bot d7d89f6（trial 两张基线更新）→ b8c86fe 空提交 → CI 全绿 → deploy 成功 → 生产复验 ✓。过程踩坑：基线再生轮曾跑在旧 head（push 失败被静默跳过后误 dispatch）：dispatch 前必须确认 push 成功且 head 正确。
+
+## 2026-12-19 凌晨·全站界面统一 + 问卷工坊链接导入（2f6bc7e → f60eaea 已上线）
+
+联机大厅「请求没有成功」的根因是前后端响应信封不一致（列表接口缺 `ok` 字段），本次连同全站一致性修订一并上线：
+
+1. game-api：`GET /api/game/rooms` 返回 `{ ok: true, rooms }` 并支持 `?gameType=`；`syncRoomDirectoryStatus` 在开局 / 结算 / 离开以及 DO 回 `room_not_found` 时把 D1 目录行同步为 playing / settled / closed（每步棋仍不触 D1）。前端同时容忍无 `ok` 的旧信封；轮询通道改为 isConnected + consecutiveErrors 双向状态机，降级经 `onTransport` 上报并锁定房间聊天。
+2. PWA 与首屏：`CURRENT_CACHE` 与 `sw.js` 的 `CACHE` 同步为 v3（此前不一致会让旧缓存清不掉）；`/admin/*` 离线回退管理端入口；Tailwind v4 `@custom-variant dark` 绑定 foxgold / dark 两套主题；首屏背景色随 `data-theme`；sync-cert 过滤 `*.bak*` 等构建备份。
+3. 公开端试炼 / 树洞 / 纸条 / 系列 / 金币 / 认证卡统一 PageHeader、返回 `/me` 与主题切换按钮，弹层补 Escape / 遮罩点击 / 滚动锁定 / aria-modal，树洞页签同步 `?tab=`，我的页桌面端 6+6 等高双列；管理端 creator 角色只渲染 surveys 工作区、面包屑补齐、审计 / 回收站 / 树洞管理页一致性修订。
+4. 问卷工坊链接导入（bf93d6c）：`wj.jiuzhichat.cn/f/<id>` 公开填写页把整份定义内联为 `window.__FORM_SCHEMA__` / `__FORM_META__`，新增 `jiuzhichat-forms.service.ts`，与 Zoho / Microsoft Forms 解析器同一契约接入 `/api/admin/imports/from-url`；`section` → 分页、`logic.jump` → 选项跳题规则（分组目标解析为组内首题、仅向后）、单选项确认项 → 是否题。源站边缘节点偶发回 530（Workers 出网实测 11 次中 2 次），5xx / 断连在同一 25s 时限内最多 3 次尝试。样例链接实测 8 分页 / 104 题 / 161 选项 / 1 组跳题。
+5. 大厅房间时间（ba715a4）：隔天及更早的房间带日期（`12-18 23:12创建`），此前只给钟点，前天与当天的房间无法分辨。
+6. 认证卡盖章用例稳定化（f60eaea）：「印章定格在卡面中央」改用几何断言钉住印章中心与卡面容器中心重合（≤ 2px），截图阈值 0.01 → 0.04。当天四次 CI 里两次被它拦下（稳定残差 3857～5205 像素 ≈ 画面 1.2%～1.6%），与提交内容无关。
+
+验证点：本地门禁全绿（typecheck / lint / lint:admin / format / build:admin / 单测 2648）；本地 Worker + 本地库走通 from-url → imports 创建草稿 → 编辑器读回（8 分页，跳题规则重映射为数值 id 且仅向后）→ 删除；生产复验：`/api/game/rooms` 返回 `ok:true` 且 `gameType` 过滤生效、`/sw.js` 为 v3、`/survey.html` 与 `/admin/` 为新首屏、管理端包内含导入页新文案、IAB 打开 `/game` 大厅逐条渲染房间无报错。
+
+发布链：2f6bc7e → bot 1765de2（31 张基线）→ 05c5922 空提交 → CI 全绿 → deploy 成功（版本 f2f5efe1）；bf93d6c → bot c9b2fd5（导入页 4 张基线）→ ba715a4 → CI 被认证卡盖章偶发项拦下 → f60eaea → CI 全绿 → deploy 成功（版本 aa5ec8d4）。过程要点：① dispatch 基线前先确认 `git ls-remote` 与本地 HEAD 一致；② 基线 bot 提交落地前不要再推提交（bot 的 push 会被拒，基线轮静默跑在旧 head）；bot 提交落地后手头有实质提交就直接推，它本身会触发 CI，不必再补空提交；③ 出网探测用独立 Worker 名，验证完 `wrangler delete` 并确认边缘返回 404；④ 本地验证管理端写接口可用 `.dev.vars` 的 `ADMIN_DEV_AUTH_SECRET` + `x-telegram-user-id` 的开发态身份（仅 `ENVIRONMENT=development` 生效）；⑤ 仓库的 dash guard 在格式化阶段发现被改文件里有破折号会整份回退，改历史文档前先把文件里的破折号清掉。
+
+遗留：生产大厅仍有 23 个历史「等待中」目录行（11-26～12-17 创建，DO 侧早已回收）。按设计它们在玩家首次进入时自愈关闭；`/api/game/rooms/:id/state` 需要答卷者身份，无法匿名批量触发。后续可加定时 reconcile（逐个探 DO，`room_not_found` 即关闭）。
