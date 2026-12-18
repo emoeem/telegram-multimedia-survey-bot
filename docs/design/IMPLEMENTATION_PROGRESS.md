@@ -18,15 +18,15 @@
 | M8 小游戏/联机          | ⬜                                  | 计划见 §M8（前置：/game qa 规格）                                         |
 | M9 个人中心/社区        | ⬜                                  | 计划见 §M9（前置：8 条路由 qa 基线）                                      |
 | M10 后台                | ⬜                                  | 计划见 §M10（前置：12 条路由补 PAGES）                                    |
-| M11 全设备整合          | ⬜                                  | —                                                                         |
-| M12 安全/CI 验收        | ⬜                                  | —                                                                         |
-| M13 最终交付            | ⬜                                  | —                                                                         |
+| M11 全设备整合          | ⬜                                  | 待定                                                                      |
+| M12 安全/CI 验收        | ⬜                                  | 待定                                                                      |
+| M13 最终交付            | ⬜                                  | 待定                                                                      |
 
 ## M6 已锁定的架构决策（勿推翻）
 
 1. **断点**：用户端导航形态切换点维持 **1000px**（`--breakpoint-lg: 62.5rem`）。四方契约不得单独改：`@theme --breakpoint-lg` ↔ `BottomNav.tsx` JS `matchMedia("(min-width:1000px)")` ↔ `PageHeader lg:top-14` ↔ `body:has(nav[aria-label="主导航"])` 56px 偏移（index.css:171-175）。原型内 900px 表述仅指原型。
 2. **Token 基准**：以 `admin/src/index.css` 既有体系为准（daisyUI foxgold/dark/light + `@theme` + `--survey-*`/`--fx-*`/`--app-*`）；prototype-lab tokens 为镜像。品牌金以 foxgold `#d4a574` 为准（原型 `#e0a458` 仅为演示近似）。
-3. **`[hidden]` 纪律**：全局 `[hidden]{display:none!important}` 已入 index.css（html 基座区，M6.1）——"hidden 但可见"的组件 display 覆盖是 M2 实锤 bug 源；例外场景必须 visibility/opacity + aria-hidden 并注释。
+3. **`[hidden]` 纪律**：全局 `[hidden]{display:none!important}` 已入 index.css（html 基座区，M6.1）："hidden 但可见"的组件 display 覆盖是 M2 实锤 bug 源；例外场景必须 visibility/opacity + aria-hidden 并注释。
 4. **弹层**：一律走 `useDialogs()`（confirm/alert/toast，40 文件已采用）；M6.2 增量补共享 Sheet/Drawer（基于 `survey/modal-viewport.ts` + `focus-trap.ts`），不强制迁存量手写 Sheet。
 5. **Figma**：写入通道缺失，FIGMA_HANDOFF.md 为准；通道恢复按其 §5 执行并翻转状态徽标。
 
@@ -56,10 +56,10 @@
 ## 各阶段前置条件与切入点（审计结论浓缩）
 
 - **M7**（用户端）：安全切入点 = SurveyListPage（`SurveyApp.tsx:697-1234`，容器 `:942 max-w-[1200px]`、网格 `:1096 sm:2/lg:3`，1440 下两侧 ~120px 死边）、TrialScreen 大厅（`TrialScreen.tsx:862 max-w-xl lg:max-w-2xl` 纵单列）、报告页（`src/services/report/web.ts` 自带 token 体系+SSR SVG 图表，独立无耦合）。**高危勿动 hooks 区**：SurveyRunner（2428-4069 行，hook 顺序约束注释 :2378-2380，键盘/viewport/滚动隐藏交织）。
-- **M8**（游戏）：6.3 已落地 `/game` 守卫规格（大厅态 3 视口 + 切换玩法交互）。安全改造 = GameLobbyEntry 纵堆（`GameLobby.tsx:66`）→ 原型双区（props 不变）、`MultiplayerGameScreen.tsx:621` 容器加 lg 逃逸（`PageHeader` 已是 `lg:max-w-3xl`，主栏却 `max-w-xl`——宽窄不一致）、五 BoardPanel 重复的回合条/倒计时/日志/结算标记抽取共享壳。**高危**：DouDizhuBoard（固定 px + "390px 纪律"）、WerewolfBoard（绝对定位圆桌 max-w-360）。横屏（844×390）现无任何处理，`LandscapeHint` 仅问卷端使用。注意：引擎 displayName 为「五子棋」等短名（`gomoku.ts:407`），页面标题 `MultiplayerGameScreen.tsx:613` 自拼「· 联机对战」后缀——原型截图对照时勿把 mock 数据当产品 bug。
+- **M8**（游戏）：6.3 已落地 `/game` 守卫规格（大厅态 3 视口 + 切换玩法交互）。安全改造 = GameLobbyEntry 纵堆（`GameLobby.tsx:66`）→ 原型双区（props 不变）、`MultiplayerGameScreen.tsx:621` 容器加 lg 逃逸（`PageHeader` 已是 `lg:max-w-3xl`，主栏却 `max-w-xl`：宽窄不一致）、五 BoardPanel 重复的回合条/倒计时/日志/结算标记抽取共享壳。**高危**：DouDizhuBoard（固定 px + "390px 纪律"）、WerewolfBoard（绝对定位圆桌 max-w-360）。横屏（844×390）现无任何处理，`LandscapeHint` 仅问卷端使用。注意：引擎 displayName 为「五子棋」等短名（`gomoku.ts:407`），页面标题 `MultiplayerGameScreen.tsx:613` 自拼「· 联机对战」后缀：原型截图对照时勿把 mock 数据当产品 bug。
 - **M9**（个人中心/社区）：顺序 = 先抽组件（NotificationCenter 出 SeriesScreen、CoinCard/ReportList/ProfileShareCard/GameSoundSettings 出 MyScreen）→ `MyScreen.tsx:457` 改 `lg:` 12 列栅格（DOM 顺序不变，仅 ≥1024 分列；`PageHeader wide` 需同步翻转）→ 广场 ≥1024 网格化（低逻辑风险）。**勿动区**：ShowcaseScreen 轮播、Cert（独立 token 体系，改动须走 styles.css 源 + `build-cert-single.mjs` 重建）、gacha 揭示动画契约（请求先发）。
 - **M10**（后台）：最安全 = UsersPage/ReportsPage/ResponseActivityPage/AuditPage/TrashPage（同构 `.tbl`+data-label+prev/next，抽共享 Pagination/DataTable 只动重复标记）。Dashboard 剩余热点收敛在 `METRICS`(L322-353)+`.admin-stat-grid`+StatCard，改一处自动波及 ReportsPage 4 卡栅格。编辑器三栏 `EditorShell`（<1000px 纵向降级已有）自动保存 2s/撤销栈/脏守卫齐全，M10 只调呈现。
-- **QA 工作流铁律**：本地禁止 `--update-snapshots`（字体栅格化差异会引发 CI 雪崩）；基线再生仅走 `visual-baseline.yml` 手动 dispatch，且 bot 的 GITHUB_TOKEN 推送**不触发下游 CI**——需人工空提交（历史教训见 [[overnight-state-2026-11-18]]）。
+- **QA 工作流铁律**：本地禁止 `--update-snapshots`（字体栅格化差异会引发 CI 雪崩）；基线再生仅走 `visual-baseline.yml` 手动 dispatch，且 bot 的 GITHUB_TOKEN 推送**不触发下游 CI**：需人工空提交（历史教训见 [[overnight-state-2026-11-18]]）。
 - **本地快照对比系统性失配（M6.1 实测）**：基线全部由 CI 字体环境生成 → 本地跑 `test:visual` 时所有含 `toHaveScreenshot` 的用例**必然像素失配**（M6.1 后台门禁：admin.spec 80 例全挂、telegram-login/report-publication 等非快照用例全过）。因此本地的验证口径 = ①快照断言之前的全部功能断言（pageerror/console/a11y/溢出/交互）必须通过，失败必须 100% 归因为 Screenshot comparison；②像素级最终确认只能由 CI 完成。批次验收报告必须按此口径写明。
 
 ## 会话间交接注意
@@ -87,9 +87,9 @@
 
 用户四张生产截图验收反馈，四项重设计全部上线（CI 全绿 + deploy 成功 + IAB 生产复验）：
 
-1. 广场/卡片折叠：树洞长帖 line-clamp-4 + 「展开全文/收起」（>160 字符或 >6 行出现）；≥lg 两列网格——卡片折叠后高度均匀，手机 1 列、PC 多列。
+1. 广场/卡片折叠：树洞长帖 line-clamp-4 + 「展开全文/收起」（>160 字符或 >6 行出现）；≥lg 两列网格：卡片折叠后高度均匀，手机 1 列、PC 多列。
 2. 个人中心去拼接：互动组卡（纸条+通知 bare 行）与内容组卡（书架 + 足迹/报告可展开行）；通知/足迹/报告行点击展开内嵌对应内容（懒挂载）；等高行保持。
-3. 游戏大厅房间化：选玩法即进对应等待大厅——/game?type=x 左区「等待中的房间」列表（GET /api/game/rooms?status=lobby，点加入按房间号直加）+ 右区创建卡；移除重复玩法选择列（chips 切换）。
+3. 游戏大厅房间化：选玩法即进对应等待大厅：/game?type=x 左区「等待中的房间」列表（GET /api/game/rooms?status=lobby，点加入按房间号直加）+ 右区创建卡；移除重复玩法选择列（chips 切换）。
 4. 私人房间积分制（服务端新功能）：0108 迁移 game_rooms.visibility（public/private）+ 创建私人房幂等扣 100 积分（game_room_private 流水，余额不足回收目录行并报 402）；公共列表默认不含私人房（mine=1 含自己的）；私人房仅凭房间码/房间号进入。红线复核：未触碰 seatToken/RNG/18+ 门禁/对局权威状态。
 5. 小游戏大厅统一折叠卡：联机入口与爬塔包同网格折叠卡；联机卡点击直进对应等待大厅；爬塔包展开=完整开局内容（身份/模式/起始层/准备清单/CTA）。
 
@@ -97,6 +97,6 @@ D1 修复验证点：0107 索引已实证在生产（探针）；下一验证 = 
 
 ## 2026-11-22 傍晚·手风琴修正（dd1618a → b8c86fe 已上线）
 
-用户继续反馈「默认都要可折叠、点击展开」：手风琴展开状态此前绑在 packId（选中包）上——选中包常驻展开且收不起。改为 expandedPackId 驱动渲染（与选中解耦）：默认全部折叠，点击展开并选中该包，再点收起（选中保留），换卡自动收起上一张。IAB 生产实测：默认展开 0 → 点开 1 → 收起 0。
+用户继续反馈「默认都要可折叠、点击展开」：手风琴展开状态此前绑在 packId（选中包）上：选中包常驻展开且收不起。改为 expandedPackId 驱动渲染（与选中解耦）：默认全部折叠，点击展开并选中该包，再点收起（选中保留），换卡自动收起上一张。IAB 生产实测：默认展开 0 → 点开 1 → 收起 0。
 
-发布链：dd1618a → trial 规格适配（先点包卡展开再选身份，1102000）→ bot d7d89f6（trial 两张基线更新）→ b8c86fe 空提交 → CI 全绿 → deploy 成功 → 生产复验 ✓。过程踩坑：基线再生轮曾跑在旧 head（push 失败被静默跳过后误 dispatch）——dispatch 前必须确认 push 成功且 head 正确。
+发布链：dd1618a → trial 规格适配（先点包卡展开再选身份，1102000）→ bot d7d89f6（trial 两张基线更新）→ b8c86fe 空提交 → CI 全绿 → deploy 成功 → 生产复验 ✓。过程踩坑：基线再生轮曾跑在旧 head（push 失败被静默跳过后误 dispatch）：dispatch 前必须确认 push 成功且 head 正确。
