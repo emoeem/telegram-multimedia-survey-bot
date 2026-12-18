@@ -41,7 +41,14 @@ function formatRoomCreatedAt(raw: string): string {
   const diffMin = Math.floor((Date.now() - parsed.getTime()) / 60_000);
   if (diffMin >= 0 && diffMin < 1) return "刚刚";
   if (diffMin >= 1 && diffMin < 60) return `${diffMin} 分钟前`;
-  return parsed.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const clock = parsed.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+  // 隔天及更早的房间带上日期：只给钟点的话，前天的「00:36」和今天的无法分辨。
+  const today = new Date();
+  const sameDay =
+    parsed.getFullYear() === today.getFullYear() &&
+    parsed.getMonth() === today.getMonth() &&
+    parsed.getDate() === today.getDate();
+  return sameDay ? clock : `${parsed.getMonth() + 1}-${String(parsed.getDate()).padStart(2, "0")} ${clock}`;
 }
 
 export interface GameLobbyEntryProps {
