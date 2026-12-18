@@ -112,8 +112,8 @@ export function ImportPage() {
    * 批量导入：逐条串行打 `/api/admin/imports/from-url`。
    *
    * 串行而不是并发，是因为每一行背后都是一次真实的外部抓取（Microsoft /
-   * Zoho 页面），并发发出去只会让目标站更容易限流，而我们本来就没有重试
-   * 预算。串行的代价是 N 个链接要等 N 倍时间，用逐条状态把进度显性化即可。
+   * Zoho / 问卷工坊页面），并发发出去只会让目标站更容易限流，而我们本来就
+   * 没有重试预算。串行的代价是 N 个链接要等 N 倍时间，用逐条状态把进度显性化即可。
    *
    * `mode="create"` 会紧接着调用创建草稿接口；任一条失败只标记该条，不中断
    * 整批——批量场景里停下来意味着用户还得从头再来一遍。
@@ -245,7 +245,7 @@ export function ImportPage() {
   return (
     <div className="space-y-4">
       <section className="card">
-        <h2 className="text-lg font-semibold">从 Microsoft / Zoho URL 批量导入</h2>
+        <h2 className="text-lg font-semibold">从链接批量导入（Microsoft Forms / Zoho Forms / 问卷工坊）</h2>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
           每行一个链接，可一次导入多份问卷；空行与{" "}
           <code className="rounded bg-[var(--surface-muted)] px-1 py-0.5 font-mono text-xs">#</code>{" "}
@@ -258,7 +258,7 @@ export function ImportPage() {
         <textarea
           className="mt-4 min-h-32 w-full rounded-lg border border-[var(--control-border)] bg-[var(--surface)] p-3 font-mono text-sm leading-relaxed"
           placeholder={
-            "https://forms.office.com/r/xxxxxxxxxx\nhttps://forms.zohopublic.com/xxx/form/yyyyyyyy\n# 这一行是备注，不会导入"
+            "https://forms.office.com/r/xxxxxxxxxx\nhttps://forms.zohopublic.com/xxx/form/yyyyyyyy\nhttps://wj.jiuzhichat.cn/f/xxxxxxxxxx\n# 这一行是备注，不会导入"
           }
           value={urlText}
           disabled={batchRunning}

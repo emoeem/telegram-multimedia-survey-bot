@@ -11,6 +11,11 @@ import { normalizeGameType, isPluginGameType } from "../../trial/engine-registry
 import { gamePluginRegistry } from "../../game-plugin/registry";
 import { hasActiveCreatorTrial } from "../../db/repositories/creator-trial.repository";
 import { fetchZohoFormsSurveyJson, isZohoUrl, ZohoImportError } from "../../services/zoho-forms.service";
+import {
+  fetchJiuzhichatSurveyJson,
+  isJiuzhichatUrl,
+  JiuzhichatImportError,
+} from "../../services/jiuzhichat-forms.service";
 import { createImportMediaResolver } from "../../services/import-media.service";
 import { ImportValidationError, parseImportedSurvey, saveImportedSurvey } from "../../services/import.service";
 import type { Env } from "../../index";
@@ -65,6 +70,21 @@ import {
   deleteMediaAssetRow,
   getMediaAssetById,
 } from "../../db/repositories/media.repository";
+
+/**
+ * `/api/admin/imports/from-url` 支持的表单平台。每项只认自己的域名，各平台的
+ * 抓取逻辑永远不会拿到别家的页面。
+ */
+const URL_IMPORT_PROVIDERS = [
+  {
+    source: "microsoft_forms",
+    label: "Microsoft Forms",
+    matches: isFormsUrl,
+    fetchJson: fetchMicrosoftFormsSurveyJson,
+  },
+  { source: "zoho_forms", label: "Zoho Forms", matches: isZohoUrl, fetchJson: fetchZohoFormsSurveyJson },
+  { source: "jiuzhichat_forms", label: "问卷工坊", matches: isJiuzhichatUrl, fetchJson: fetchJiuzhichatSurveyJson },
+];
 
 export async function handleAdminWrite(request: Request, url: URL, env: Env, ctx: WriteContext): Promise<Response> {
   const { user, isAdmin, fail, json } = ctx;
@@ -187,24 +207,25 @@ export async function handleAdminWrite(request: Request, url: URL, env: Env, ctx
     if (!["http:", "https:"].includes(parsedUrl.protocol)) {
       return fail(400, "invalid_url", "仅支持 http/https URL");
     }
-    const source = isFormsUrl(rawUrl) ? "microsoft_forms" : isZohoUrl(rawUrl) ? "zoho_forms" : null;
-    if (!source) {
+    const provider = URL_IMPORT_PROVIDERS.find((candidate) => candidate.matches(rawUrl));
+    if (!provider) {
       return fail(
         400,
         "unsupported_in_worker",
-        "当前支持 Microsoft Forms 和 Zoho Forms 链接在线导入。PDF / Word / Excel / PowerPoint 文档请在本地运行：\n" +
+        "当前支持 Microsoft Forms、Zoho Forms 和问卷工坊（wj.jiuzhichat.cn）链接在线导入。PDF / Word / Excel / PowerPoint 文档请在本地运行：\n" +
           'uv run python scripts/import_survey_from_url.py "<URL>"\n' +
           "然后把生成的 survey.json 粘贴到下方文本框完成导入。",
       );
     }
     let content: string;
     try {
-      content =
-        source === "microsoft_forms"
-          ? await fetchMicrosoftFormsSurveyJson(rawUrl)
-          : await fetchZohoFormsSurveyJson(rawUrl);
+      content = await provider.fetchJson(rawUrl);
     } catch (error) {
-      if (error instanceof FormsImportError || error instanceof ZohoImportError) {
+      if (
+        error instanceof FormsImportError ||
+        error instanceof ZohoImportError ||
+        error instanceof JiuzhichatImportError
+      ) {
         const status =
           error.code === "DOCUMENT_REQUIRES_AUTH"
             ? 401
@@ -217,8 +238,8 @@ export async function handleAdminWrite(request: Request, url: URL, env: Env, ctx
                   : 422;
         return fail(status, error.code, error.message);
       }
-      console.error("Microsoft Forms URL import failed", { url: rawUrl, error });
-      return fail(502, "network_error", "获取 Microsoft Forms 问卷失败，请稍后重试。");
+      console.error("URL import failed", { source: provider.source, url: rawUrl, error });
+      return fail(502, "network_error", `获取${provider.label}问卷失败，请稍后重试。`);
     }
     let imported: ReturnType<typeof parseImportedSurvey>;
     try {
@@ -242,7 +263,7 @@ export async function handleAdminWrite(request: Request, url: URL, env: Env, ctx
     return json({
       ok: true,
       content,
-      source,
+      source: provider.source,
       ...summary,
     });
   }

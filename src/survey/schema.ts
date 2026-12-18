@@ -122,7 +122,7 @@ export interface SurveySettings {
 }
 
 export interface SurveyMetadata {
-  source?: "pdf" | "telegram" | "json" | "microsoft_forms";
+  source?: "pdf" | "telegram" | "json" | "microsoft_forms" | "jiuzhichat_forms";
   original_text?: string;
   confidence?: number;
   warnings?: string[];
