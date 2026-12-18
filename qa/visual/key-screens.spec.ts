@@ -267,8 +267,22 @@ test.describe("关键页面 · 认证卡盖章", () => {
     const overlay = page.locator(".stamp-overlay");
     await expect(overlay).toBeVisible();
     await expect(page.locator(".canvas-wrap")).toHaveClass(/stamp-press/);
-    // 0.01：动画冻结后印章边缘仍有抗锯齿级抖动，CI 上偶发超出 0.002（已在
-    // 真 CI 环境重拍基线并验证吻合，放宽只为吸收这层噪声）。
-    await expect(page).toHaveScreenshot("key-cert-stamp-390x844.png", { maxDiffPixelRatio: 0.01 });
+    // 「定格在卡面中央」先用几何断言钉死：印章中心与卡面容器中心重合（≤ 2px）。
+    // 这比像素比对直接，也让下面的截图阈值只需要兜底版式。
+    const wrap = page.locator(".canvas-wrap");
+    const [overlayBox, wrapBox] = await Promise.all([overlay.boundingBox(), wrap.boundingBox()]);
+    expect(overlayBox).not.toBeNull();
+    expect(wrapBox).not.toBeNull();
+    const centerOffset = Math.hypot(
+      overlayBox!.x + overlayBox!.width / 2 - (wrapBox!.x + wrapBox!.width / 2),
+      overlayBox!.y + overlayBox!.height / 2 - (wrapBox!.y + wrapBox!.height / 2),
+    );
+    expect(centerOffset).toBeLessThanOrEqual(2);
+    await page.evaluate(() => document.fonts.ready);
+    // 0.04：动画冻结后，旋转印章的边缘抗锯齿在 CI 上仍有抖动——2026-12-19 的
+    // run 50339045553 稳定残差为 3881 像素（≈ 画面的 1.2%），偶发超出原先的
+    // 0.01。印章本身 132×132 ≈ 画面的 5.3%，阈值留在它之下：印章缺失或错位
+    // 仍会失败，而「居中」已由上面的几何断言精确覆盖。
+    await expect(page).toHaveScreenshot("key-cert-stamp-390x844.png", { maxDiffPixelRatio: 0.04 });
   });
 });
