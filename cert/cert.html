@@ -3,7 +3,7 @@
   <head>
 <!-- 单文件离线版：由 scripts/build-cert-single.mjs 生成，勿手改 -->
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>认证卡生成器</title>
     <meta
       name="description"
@@ -70,13 +70,17 @@ body {
 
 /* ---------- 顶栏 ---------- */
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 24px;
-  background: color-mix(in srgb, var(--panel) 82%, transparent);
-  backdrop-filter: blur(8px);
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 24px 12px;
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line-soft);
 }
 
@@ -1716,7 +1720,26 @@ details.card[open] > .card-summary::after {
       </div>
       <div class="topbar-actions">
         <button id="themePickerBtn" class="btn ghost tiny" type="button" title="选择主题（与问卷主页同步）">
-          🎨 主题：<span id="themePresetLabel">默认</span>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            style="vertical-align: -2px; margin-right: 3px"
+          >
+            <circle cx="13.5" cy="6.5" r="1.5" />
+            <circle cx="17.5" cy="10.5" r="1.5" />
+            <circle cx="8.5" cy="7.5" r="1.5" />
+            <circle cx="6.5" cy="12.5" r="1.5" />
+            <path
+              d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z"
+            /></svg
+          >主题：<span id="themePresetLabel">默认</span>
         </button>
         <button id="resetAll" class="btn ghost tiny" type="button">恢复默认</button>
       </div>
@@ -1832,7 +1855,27 @@ details.card[open] > .card-summary::after {
             <span class="fold-badge" data-fold-count hidden>0</span>
             <span class="hint">点标签即勾选，勾选后计入强度</span>
             <span class="head-actions">
-              <button id="randomBtn" class="btn tiny" type="button" title="随机勾选一批标签">🎲 帮我选</button>
+              <button id="randomBtn" class="btn tiny" type="button" title="随机勾选一批标签">
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  style="vertical-align: -2px; margin-right: 3px"
+                >
+                  <rect width="18" height="18" x="3" y="3" rx="3" />
+                  <circle cx="8.5" cy="8.5" r="1" />
+                  <circle cx="15.5" cy="8.5" r="1" />
+                  <circle cx="12" cy="12" r="1" />
+                  <circle cx="8.5" cy="15.5" r="1" />
+                  <circle cx="15.5" cy="15.5" r="1" /></svg
+                >帮我选
+              </button>
               <button id="clearTagsBtn" class="btn ghost tiny" type="button">清空</button>
             </span>
           </summary>
@@ -1924,10 +1967,42 @@ details.card[open] > .card-summary::after {
             <button id="copyBtn" class="btn ghost" type="button">复制图片</button>
             <button id="downloadBtn" class="btn primary" type="button">下载 PNG</button>
             <button id="stampCfgBtn" class="btn ghost" type="button" title="印章文字 / 位置 / 透明度，导出时烧进图片">
-              🖃 盖章设置
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                style="vertical-align: -2px; margin-right: 3px"
+              >
+                <path d="M5 22h14" />
+                <path
+                  d="M19.27 13.73A2.5 2.5 0 0 0 17.5 13h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1.5c0-.66-.26-1.3-.73-1.77Z"
+                />
+                <path d="M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-6 0c0 2 1 2 1 3.5V13" /></svg
+              >盖章设置
             </button>
             <button id="stampSoundBtn" class="btn ghost" type="button" aria-pressed="true" title="盖章时的音效开关">
-              🔊 盖章音效
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                style="vertical-align: -2px; margin-right: 3px"
+              >
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></svg
+              >盖章音效
             </button>
           </div>
         </div>
@@ -10257,7 +10332,9 @@ window.CERT_SHARE_BASE = "https://emoemok.top/cert/";
     }
     var btn = $("stampSoundBtn");
     if (btn) {
-      btn.textContent = on ? "🔊 盖章音效" : "🔇 盖章音效";
+      btn.innerHTML = on
+        ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:3px"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>盖章音效'
+        : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:3px"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>音效已关';
       btn.setAttribute("aria-pressed", on ? "true" : "false");
     }
   }

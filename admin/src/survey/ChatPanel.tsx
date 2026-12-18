@@ -60,6 +60,8 @@ export interface ChatPanelProps {
   onSendImage: (channel: GameChatChannel, dataUrl: string, clientId: string) => void;
   /** 非致命提示（限流/超限/播放失败等）由屏层 toast。 */
   onNotice: (message: string) => void;
+  /** 通道受限说明（如 REST 轮询降级模式下无 WS 聊天帧）：传入后禁用输入并给出明确原因。 */
+  disabledReason?: string | null;
 }
 
 export function ChatPanel({
@@ -72,6 +74,7 @@ export function ChatPanel({
   onSendVoice,
   onSendImage,
   onNotice,
+  disabledReason = null,
 }: ChatPanelProps) {
   const [channel, setChannel] = useState<GameChatChannel>(tabs[0] ?? "all");
   const [text, setText] = useState("");
@@ -97,6 +100,16 @@ export function ChatPanel({
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
   }, [messages.length, channel]);
+
+  /** 灯箱支持 Esc 键关闭，对齐全站弹层交互。 */
+  useEffect(() => {
+    if (!lightbox) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setLightbox(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightbox]);
 
   useEffect(
     () => () => {
@@ -293,7 +306,7 @@ export function ChatPanel({
       <div ref={listRef} className="mt-3 flex max-h-64 min-h-24 flex-col gap-2 overflow-y-auto pr-1">
         {visible.length === 0 ? (
           <p className="my-auto text-center text-[12px] text-[var(--survey-muted)]">
-            {CHANNEL_LABELS[channel]}频道还没有消息，说点什么吧
+            {disabledReason ?? `${CHANNEL_LABELS[channel]}频道还没有消息，说点什么吧`}
           </p>
         ) : (
           visible.map(renderMessage)
@@ -305,9 +318,15 @@ export function ChatPanel({
           className="input min-w-0 flex-1"
           value={text}
           maxLength={CHAT_TEXT_MAX_CHARS}
-          placeholder={connected ? `在${CHANNEL_LABELS[channel]}频道说点什么…` : "连接中断，暂不能发言"}
+          placeholder={
+            disabledReason
+              ? disabledReason
+              : connected
+                ? `在${CHANNEL_LABELS[channel]}频道说点什么…`
+                : "连接中断，暂不能发言"
+          }
           aria-label="聊天输入框"
-          disabled={!connected}
+          disabled={!connected || Boolean(disabledReason)}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) sendText();
@@ -318,7 +337,7 @@ export function ChatPanel({
           className="survey-icon-btn shrink-0"
           aria-label="发送消息"
           title="发送"
-          disabled={!connected || !text.trim()}
+          disabled={!connected || Boolean(disabledReason) || !text.trim()}
           onClick={sendText}
         >
           <Send className="h-4 w-4" />
@@ -329,7 +348,7 @@ export function ChatPanel({
           aria-label={recording ? "松开发送语音" : "按住说话"}
           aria-pressed={recording}
           title={recording ? `松开发送（${Math.round(recordingMs / 1000)}s）` : "按住说话"}
-          disabled={!connected}
+          disabled={!connected || Boolean(disabledReason)}
           onPointerDown={() => void startTalk()}
           onPointerUp={stopTalk}
           onPointerLeave={stopTalk}
@@ -343,7 +362,7 @@ export function ChatPanel({
           className="survey-icon-btn shrink-0"
           aria-label="发送图片"
           title="发送图片（自动压缩）"
-          disabled={!connected}
+          disabled={!connected || Boolean(disabledReason)}
           onClick={() => imageInputRef.current?.click()}
         >
           <ImagePlus className="h-4 w-4" />

@@ -20,7 +20,7 @@ import {
 import { closeWebApp } from "./navigation";
 import { PageHeader } from "./PageHeader";
 import { ScreenShell, ThemeAction, usePublicTheme } from "./ScreenShell";
-import { LoadingState } from "./PublicPrimitives";
+import { EmptyState, LoadingState } from "./PublicPrimitives";
 import {
   drawNote as drawNoteApi,
   fetchNoteMe,
@@ -97,7 +97,9 @@ function CoinPageShell(props: {
         helpKey={props.helpKey}
         title={props.title}
         subtitle={props.subtitle}
-        backHref={null}
+        titleIcon={<CoinsIcon className="h-4 w-4" />}
+        backHref="/me"
+        backLabel="我的"
         wide={false}
         actions={
           <>
@@ -133,10 +135,14 @@ function ErrorBox(props: { message: string }) {
 
 const KIND_LABELS: Record<string, string> = {
   checkin: "每日签到",
+  checkin_backfill: "漏签补签",
   challenge: "挑战奖励",
   submission_reward: "投稿奖励",
   survey_unlock: "解锁问卷",
   gacha_pull: "报告抽卡",
+  note_draw: "抽取纸条",
+  merge_in: "账号合并转入",
+  game_room_private: "创建私人房间",
   admin_adjust: "平台调整",
 };
 
@@ -457,7 +463,11 @@ export function CoinsScreen() {
           ) : (
             <section className="space-y-2">
               {transactions.length === 0 ? (
-                <ErrorBox message="还没有金币收支记录" />
+                <EmptyState
+                  icon={CoinsIcon}
+                  title="还没有金币收支记录"
+                  description="完成每日签到、问卷挑战或投稿后，每一笔收支都会记在这里。"
+                />
               ) : (
                 transactions.map((txn) => (
                   <div key={txn.id} className="coin-txn-row">

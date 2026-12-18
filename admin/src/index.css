@@ -2,6 +2,10 @@
 @import "daisyui/theme/light.css";
 @import "daisyui/theme/dark.css";
 
+/* Tailwind dark: 变体绑定站点显式 data-theme（foxgold/dark 均为深色底），
+ * 避免系统 prefers-color-scheme 与用户所选主题冲突导致浅底浅字或深底刺眼亮色块。 */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, [data-theme="foxgold"], [data-theme="foxgold"] *));
+
 /* ---- 暗金（foxgold）· 平台默认主题 ---------------------------------------
  * 色值取自参照站 foxsir.top 的线上 CSS（2026-10 抓取）：
  * 页底 #0f0e17 / 卡面 #1a1a2e / 次级面 #2a2535，金 #d4a574、深金 #b8865a、
@@ -7499,13 +7503,15 @@ body.hotspot-lock {
   min-width: 0;
 }
 @media (min-width: 1000px) {
+  .room-stage-grid,
   .room-stage-grid.is-playing {
     grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
     align-items: start;
   }
+  .room-stage-grid .room-chat-col,
   .room-stage-grid.is-playing .room-chat-col {
     position: sticky;
-    top: 12px;
+    top: 120px;
   }
 }
 

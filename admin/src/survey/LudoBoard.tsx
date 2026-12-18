@@ -83,7 +83,12 @@ export function LudoBoard({
   const pieceSize = 24;
 
   return (
-    <svg viewBox="0 0 480 480" role="img" aria-label="飞行棋棋盘" className="w-full touch-manipulation select-none">
+    <svg
+      viewBox="0 0 480 480"
+      role="img"
+      aria-label="飞行棋棋盘"
+      className="mx-auto block w-full max-w-[520px] touch-manipulation select-none"
+    >
       {/* 棋盘底 */}
       <rect x={0} y={0} width={480} height={480} rx={14} fill="#f7f2e7" />
 

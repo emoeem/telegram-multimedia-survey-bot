@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Eye, LogOut, Swords, Volume2, VolumeX, WifiOff } from "lucide-react";
+import { Copy, Eye, Link2, LogOut, Swords, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { PageHeader } from "./PageHeader";
 import { ScreenShell, ThemeAction, usePublicTheme } from "./ScreenShell";
 import { ErrorState } from "./PublicPrimitives";
@@ -72,6 +72,7 @@ export function MultiplayerGameScreen() {
   const [view, setView] = useState<GamePlayerView | GamePublicView | null>(null);
   const [role, setRole] = useState<"player" | "spectator">("spectator");
   const [connection, setConnection] = useState<GameConnectionStatus>("closed");
+  const [transportMode, setTransportMode] = useState<"ws" | "polling">("ws");
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -161,6 +162,30 @@ export function MultiplayerGameScreen() {
   // 进入 / 退出房间
   // ------------------------------------------------------------------
 
+  const syncGameUrl = useCallback((next: { type?: string | null; room?: number | null }) => {
+    const url = new URL(window.location.href);
+    if (next.type !== undefined) {
+      if (next.type) url.searchParams.set("type", next.type);
+      else url.searchParams.delete("type");
+    }
+    if (next.room !== undefined) {
+      if (next.room !== null) url.searchParams.set("room", String(next.room));
+      else url.searchParams.delete("room");
+    }
+    window.history.replaceState(null, "", url.toString());
+  }, []);
+
+  const hydrateRoomSnapshot = useCallback(
+    (nextView: GamePlayerView | GamePublicView, nextRole: "player" | "spectator") => {
+      viewRef.current = nextView;
+      setView(nextView);
+      setRole(nextRole);
+      versionRef.current = nextView.version;
+      setSyncedRemaining({ ms: nextView.remainingMs, at: Date.now() });
+    },
+    [],
+  );
+
   const exitRoom = useCallback(() => {
     connRef.current?.dispose();
     connRef.current = null;
@@ -168,6 +193,7 @@ export function MultiplayerGameScreen() {
     setView(null);
     setRole("spectator");
     setConnection("closed");
+    setTransportMode("ws");
     setReconnectAttempt(0);
     setSyncedRemaining({ ms: null, at: 0 });
     setOnline(null);
@@ -176,11 +202,13 @@ export function MultiplayerGameScreen() {
     viewRef.current = null;
     setChatMessages([]);
     versionRef.current = 0;
-  }, []);
+    syncGameUrl({ room: null });
+  }, [syncGameUrl]);
 
   const attachConnection = useCallback(
     (id: number) => {
       connRef.current?.dispose();
+      setTransportMode("ws");
       const connection = new GameRoomConnection({
         roomId: id,
         onState: (nextView, nextRole) => {
@@ -211,6 +239,7 @@ export function MultiplayerGameScreen() {
           setConnection(status);
           setReconnectAttempt(attempt);
         },
+        onTransport: (mode) => setTransportMode(mode),
         onPresence: (counts) => setOnline(counts),
         // 房间内聊天：单条推送按 seq 去重合入；重连/进房的历史整包替换。
         // 上屏以服务端为准（回显即上屏），被拒的消息不会出现在列表里。
@@ -224,9 +253,10 @@ export function MultiplayerGameScreen() {
       connRef.current = connection;
       setRoomId(id);
       setConnection("connecting");
+      syncGameUrl({ room: id });
       connection.connect();
     },
-    [exitRoom, toast],
+    [exitRoom, syncGameUrl, toast],
   );
 
   const enterRoom = useCallback(
@@ -273,12 +303,13 @@ export function MultiplayerGameScreen() {
         // 携带）；信封 players 里以它定位「我的行」（修复 1：不再用哈希对位）。
         myHashRef.current = snapshot.selfSeatToken;
         setMyHash(snapshot.selfSeatToken);
+        hydrateRoomSnapshot(snapshot.view, snapshot.role);
         attachConnection(snapshot.roomId);
       } finally {
         setBusy(false);
       }
     },
-    [attachConnection, toast],
+    [attachConnection, hydrateRoomSnapshot, toast],
   );
 
   // ?room=<房间码> 直达：进屏自动走加入流程（粘贴链接/深链接落地的路径）。
@@ -307,6 +338,11 @@ export function MultiplayerGameScreen() {
     return types[0]?.name ?? "gomoku";
   }, [selectedType, types]);
   const selectedGame = useMemo(() => findGameType(types, effectiveType), [types, effectiveType]);
+  /** 房间内以实际对局的 gameType 为准，避免 ?room= 直入非默认玩法时标题误显「五子棋」。 */
+  const activeGame = useMemo(
+    () => findGameType(types, view?.gameType ?? effectiveType) ?? selectedGame,
+    [effectiveType, selectedGame, types, view?.gameType],
+  );
 
   // 0108 房间大厅：所选玩法等待中的公共房间（可点击直加）。挂载/换玩法/手动刷新时拉取。
   const [roomList, setRoomList] = useState<GameRoomListItem[]>([]);
@@ -316,7 +352,7 @@ export function MultiplayerGameScreen() {
     setRoomsLoading(true);
     setRoomsError(null);
     try {
-      const result = await fetchGameRooms("lobby");
+      const result = await fetchGameRooms("lobby", effectiveType);
       if (!result.ok) {
         setRoomsError(result.error.message);
         setRoomList([]);
@@ -360,6 +396,18 @@ export function MultiplayerGameScreen() {
     );
   }, [roomId, toast]);
 
+  const copyInviteLink = useCallback(async () => {
+    if (roomId === null) return;
+    const gameType = view?.gameType ?? effectiveType;
+    const link = `${window.location.origin}/game?type=${encodeURIComponent(gameType)}&room=${roomId}`;
+    const copied = await safeCopy(link);
+    toast(
+      copied
+        ? { message: "邀请链接已复制，好友点开即可直接进入房间", variant: "success" }
+        : { message: "复制失败，请手动复制地址栏链接", variant: "error" },
+    );
+  }, [effectiveType, roomId, toast, view?.gameType]);
+
   const handleCreate = useCallback(
     async (createVisibility: "public" | "private" = "public") => {
       setBusy(true);
@@ -377,12 +425,13 @@ export function MultiplayerGameScreen() {
         // （无准备/开局按钮、房间头无「关闭房间」），建→备→开局链路第一步即断。
         myHashRef.current = result.data.selfSeatToken;
         setMyHash(result.data.selfSeatToken);
+        hydrateRoomSnapshot(result.data.view, result.data.role);
         attachConnection(result.data.roomId);
       } finally {
         setBusy(false);
       }
     },
-    [attachConnection, effectiveType, werewolfConfig],
+    [attachConnection, effectiveType, hydrateRoomSnapshot, werewolfConfig],
   );
 
   const handleJoinInput = useCallback(async () => {
@@ -397,7 +446,8 @@ export function MultiplayerGameScreen() {
   const leaveRoom = useCallback(() => {
     connRef.current?.sendLeave();
     exitRoom();
-  }, [exitRoom]);
+    window.setTimeout(() => void refreshRooms(), 250);
+  }, [exitRoom, refreshRooms]);
 
   const startGame = useCallback(() => {
     connRef.current?.sendStart();
@@ -538,6 +588,15 @@ export function MultiplayerGameScreen() {
           >
             <Copy className="h-4 w-4" />
           </button>
+          <button
+            type="button"
+            className="survey-icon-btn"
+            aria-label="复制邀请链接"
+            title="复制邀请链接"
+            onClick={() => void copyInviteLink()}
+          >
+            <Link2 className="h-4 w-4" />
+          </button>
         </div>
         {amHost ? (
           <button
@@ -633,7 +692,8 @@ export function MultiplayerGameScreen() {
               messages={chatMessages}
               myHash={myHash}
               role={role}
-              connected={connection === "open"}
+              connected={connection === "open" && transportMode !== "polling"}
+              disabledReason={transportMode === "polling" ? "当前为轮询对局通道，房间聊天暂不可用" : null}
               tabs={chatTabs}
               onSendText={sendChatText}
               onSendVoice={sendChatVoice}
@@ -650,8 +710,8 @@ export function MultiplayerGameScreen() {
     <ScreenShell themeState={themeState}>
       <PageHeader
         helpKey="game"
-        title={`${selectedGame?.displayName ?? "五子棋"} · 联机对战`}
-        subtitle={selectedGame?.description || "创建房间或输入房间码，与好友实时对弈"}
+        title={`${activeGame?.displayName ?? "五子棋"} · 联机对战`}
+        subtitle={activeGame?.description || "创建房间或输入房间码，与好友实时对弈"}
         titleIcon={<Swords className="h-4 w-4" />}
         backHref="/trial"
         backLabel="小游戏"
@@ -663,7 +723,10 @@ export function MultiplayerGameScreen() {
           <GameLobbyEntry
             gameTypes={types}
             selectedType={effectiveType}
-            onSelectType={setSelectedType}
+            onSelectType={(nextType) => {
+              setSelectedType(nextType);
+              syncGameUrl({ type: nextType });
+            }}
             busy={busy}
             error={error}
             joinInput={joinInput}

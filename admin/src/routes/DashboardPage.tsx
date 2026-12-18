@@ -28,7 +28,7 @@ import {
   type PlanCapabilities,
   type SurveyListData,
 } from "../api";
-import { buildFeatureMap, type FeatureMapCounts } from "../workspaces";
+import { WORKSPACES, buildFeatureMap, type FeatureMapCounts, type Workspace } from "../workspaces";
 import {
   markOnboardingComplete,
   onboardingStepTarget,
@@ -131,8 +131,8 @@ function PlanCapabilityCard() {
  * /api/admin/dashboard 的既有字段，零新增请求。编号与图标轨 tooltip、
  * 工作区 tab 条互相指认——迷路时回这里。
  */
-function FeatureMapSection({ counts }: { counts: FeatureMapCounts }) {
-  const map = buildFeatureMap(counts);
+function FeatureMapSection({ counts, workspaces }: { counts: FeatureMapCounts; workspaces?: readonly Workspace[] }) {
+  const map = buildFeatureMap(counts, workspaces);
   return (
     <section className="card" aria-label="功能地图">
       <div className="card-title">
@@ -296,7 +296,33 @@ export function DashboardPage() {
   // 报告交付队列默认折叠（T2 做减法）；EChart 在收起的 details 里会量到 0 宽，
   // 所以图表内容只在首次展开后才挂载。
   const [deliveriesOpen, setDeliveriesOpen] = useState(false);
+  const [isCreator, setIsCreator] = useState(false);
+  const [licenseCenter, setLicenseCenter] = useState(false);
   const { data, error, retry } = useApi<DashboardData>("/api/admin/dashboard");
+
+  useEffect(() => {
+    void fetchAdminSession().then((info) => {
+      if (info?.role === "creator") setIsCreator(true);
+    });
+    void fetchDeploymentInfo().then((info) => {
+      if (info) setLicenseCenter(info.licenseCenter);
+    });
+  }, []);
+
+  const visibleWorkspaces = isCreator
+    ? WORKSPACES.filter((workspace) => workspace.id === "surveys").map((workspace) => ({
+        ...workspace,
+        tabs: workspace.tabs.filter(
+          (item) => item.to === "/" || item.to.startsWith("/surveys") || item.to.startsWith("/responses"),
+        ),
+      }))
+    : licenseCenter
+      ? WORKSPACES
+      : WORKSPACES.map((workspace) =>
+          workspace.id === "system"
+            ? { ...workspace, tabs: workspace.tabs.filter((item) => item.to !== "/licenses" && item.to !== "/control") }
+            : workspace,
+        );
 
   const handleRefresh = () => {
     setNow(new Date().toISOString());
@@ -403,7 +429,10 @@ export function DashboardPage() {
         </div>
       </div>
       {/* 重心视图（T2）：功能地图置顶，编号入口一目了然。 */}
-      <FeatureMapSection counts={{ surveys: data.surveys, publishedSurveys: data.publishedSurveys }} />
+      <FeatureMapSection
+        counts={{ surveys: data.surveys, publishedSurveys: data.publishedSurveys }}
+        workspaces={visibleWorkspaces}
+      />
       <section className="card">
         <div className="card-title">
           <div>

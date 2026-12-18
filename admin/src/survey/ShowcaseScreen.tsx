@@ -113,6 +113,7 @@ export function ShowcaseScreen() {
   // 第二页被追加两遍（实测 24 → 26，第 25 位重复）。用 ref 做同步闸门，state
   // 继续负责 UI，两者不混用。
   const loadingRef = useRef(false);
+  const initialAlignedRef = useRef(false);
   const tapStartRef = useRef<{ x: number; y: number } | null>(null);
 
   // 展示区是固定深色舞台：无论用户全局选了什么主题，舞台与底部导航都用
@@ -121,6 +122,7 @@ export function ShowcaseScreen() {
 
   useEffect(() => {
     let cancelled = false;
+    initialAlignedRef.current = false;
     setError(null);
     setPeople(null);
     setNextCursor(null);
@@ -180,14 +182,16 @@ export function ShowcaseScreen() {
   }, [loadMore, nextCursor]);
 
   // Open on ?p=<id> so a shared link lands on the same person.
+  // Guarded by initialAlignedRef so subsequent loadMore() page appends never reset scrollLeft to 0.
   useEffect(() => {
-    if (!people || people.length === 0) return undefined;
+    if (initialAlignedRef.current || !people || people.length === 0) return undefined;
     const requested = Number(new URLSearchParams(window.location.search).get("p"));
     const found = Number.isInteger(requested) && requested > 0 ? people.findIndex((p) => p.id === requested) : -1;
     if (requested > 0 && found < 0 && nextCursor) {
       void loadMore();
       return undefined;
     }
+    initialAlignedRef.current = true;
     const start = found >= 0 ? found : 0;
     indexRef.current = start;
     setIndex(start);
@@ -358,19 +362,17 @@ export function ShowcaseScreen() {
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            {/* 「这是什么」帮助。原来这里还有一个 aria-label=「关闭」的 X 按钮
-             * （closeWebApp）：展示区是带底部导航的完整页面，浏览器里它没有任何
-             * 可关的东西（window.close 无效，只能后退/跳走），Telegram 里原生
-             * 标题栏自带关闭，属于误导性入口，2026-11-19 审计后直接移除。 */}
-            <HelpButton helpKey="showcase" />
             <button
               type="button"
               className="showcase-icon-btn"
               aria-label="选择主题"
+              title="选择主题"
               onClick={() => setThemePickerOpen(true)}
             >
               <Palette className="h-4 w-4" />
             </button>
+            {/* 「这是什么」帮助放在最右，与全站 PageHeader 按钮次序一致。 */}
+            <HelpButton helpKey="showcase" />
           </div>
         </header>
 

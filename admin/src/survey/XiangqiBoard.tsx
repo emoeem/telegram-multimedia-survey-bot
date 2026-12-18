@@ -55,7 +55,7 @@ export function XiangqiBoard({
       role="img"
       aria-label="象棋棋盘"
       onClick={handleClick}
-      className={`w-full touch-manipulation select-none ${playable ? "cursor-pointer" : "cursor-default"}`}
+      className={`mx-auto block w-full max-w-[520px] touch-manipulation select-none ${playable ? "cursor-pointer" : "cursor-default"}`}
     >
       {/* 棋盘底 */}
       <rect x={0} y={0} width={XIANGQI_VIEW_W} height={XIANGQI_VIEW_H} rx={12} fill="#e7c48a" />

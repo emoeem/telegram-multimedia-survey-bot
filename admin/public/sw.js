@@ -53,11 +53,16 @@ self.addEventListener("fetch", (event) => {
   if (NEVER_CACHE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) return;
 
   if (request.mode === "navigate") {
+    const isAdminNav = url.pathname === "/admin" || url.pathname.startsWith("/admin/");
     event.respondWith(
       fetch(request).catch(() =>
         caches
           .match(request)
-          .then((response) => response || caches.match("/survey.html"))
+          .then(
+            (response) =>
+              response ||
+              (isAdminNav ? caches.match("/admin/") || caches.match("/index.html") : caches.match("/survey.html")),
+          )
           .then((response) => response || caches.match("/")),
       ),
     );

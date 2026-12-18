@@ -7,7 +7,7 @@
  * 源目录 cert/ 仍是唯一事实来源；本脚本只做单向覆盖拷贝。
  */
 import { cpSync, existsSync, readdirSync, rmSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -19,7 +19,15 @@ if (!existsSync(src)) {
   process.exit(1);
 }
 
+/** Skip editor/backup scratch files (*.bak*, *~, *.orig, .DS_Store) so only live cert assets publish. */
+function shouldCopyCertAsset(sourcePath) {
+  const name = basename(sourcePath);
+  if (name === ".DS_Store" || name.endsWith("~") || name.endsWith(".orig")) return false;
+  if (/\.bak(?:[-._].*)?$/i.test(name)) return false;
+  return true;
+}
+
 rmSync(dest, { recursive: true, force: true });
-cpSync(src, dest, { recursive: true });
+cpSync(src, dest, { recursive: true, filter: shouldCopyCertAsset });
 const files = readdirSync(dest);
 console.log(`[sync-cert] cert/ -> admin/public/cert/ (${files.join(", ")})`);

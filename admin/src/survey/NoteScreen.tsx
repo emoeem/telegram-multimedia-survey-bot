@@ -6,6 +6,7 @@ import {
   Flag,
   ImagePlus,
   Loader2,
+  MailCheck,
   MoreHorizontal,
   MoreVertical,
   Send,
@@ -15,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { PageHeader } from "./PageHeader";
-import { ScreenShell, usePublicTheme } from "./ScreenShell";
+import { ScreenShell, ThemeAction, usePublicTheme } from "./ScreenShell";
 import { ErrorState, LoadingState } from "./PublicPrimitives";
 import { SURVEY_CARD } from "./ui";
 import { useDialogs } from "../components/Dialogs";
@@ -388,10 +389,19 @@ function ChatActionSheet({
   actions: { label: string; icon?: ReactNode; danger?: boolean; disabled?: boolean; onClick: () => void }[];
   onClose: () => void;
 }) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-5 sm:items-center"
       role="dialog"
+      aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
@@ -1033,6 +1043,7 @@ export function NoteScreen() {
   const [tab, setTab] = useState<Tab>(() => initialNoteTab(window.location.search));
 
   const reload = useCallback(() => {
+    setLoadError(false);
     void fetchNoteMe()
       .then(setMe)
       .catch(() => setLoadError(true));
@@ -1043,7 +1054,16 @@ export function NoteScreen() {
 
   return (
     <ScreenShell themeState={themeState}>
-      <PageHeader helpKey="notes" title="纸条聊天" subtitle="放一张纸条 · 抽一段缘分 · 聊聊看" wide={false} />
+      <PageHeader
+        helpKey="notes"
+        title="纸条聊天"
+        subtitle="放一张纸条 · 抽一段缘分 · 聊聊看"
+        titleIcon={<MailCheck className="h-4 w-4" />}
+        backHref="/me"
+        backLabel="我的"
+        wide={false}
+        actions={<ThemeAction themeState={themeState} />}
+      />
       <main className="mx-auto max-w-xl px-5 pt-4 lg:max-w-3xl">
         {loadError ? (
           <ErrorState message="纸条功能加载失败" onRetry={reload} retryLabel="重新加载" />

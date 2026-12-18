@@ -11,7 +11,7 @@
  */
 const STALE_CACHE_PREFIX = "survey-platform-";
 /** Keep in sync with the CACHE constant in public/sw.js. */
-const CURRENT_CACHE = "survey-platform-v2";
+export const CURRENT_CACHE = "survey-platform-v3";
 
 export function initializePwa(): void {
   if (typeof window === "undefined") return;

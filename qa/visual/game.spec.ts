@@ -83,6 +83,7 @@ const GAME_TYPES = {
 
 const API_MOCKS: Record<string, unknown> = {
   "/api/game/types": GAME_TYPES,
+  "/api/game/rooms": { ok: true, rooms: [] },
   // 未进房：无活跃房间（joinbycode/create 不在本规格触达，POST 走兜底空对象）。
   "/api/game/rooms/state": { ok: false },
 };

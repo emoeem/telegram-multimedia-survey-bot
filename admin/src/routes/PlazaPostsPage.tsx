@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChevronDown, Flag, MessageCircle, Target } from "lucide-react";
 import {
   fetchAdminPlazaComments,
   fetchPlazaPosts,
@@ -82,15 +83,31 @@ function PostRow({
     <article className={post.status === "published" ? "card" : "card opacity-80"}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-[var(--color-ink)]">
-            #{post.id} · {authorLabel(post)}
-            {post.kind === "trial" ? <span className="ml-2 badge badge-blue">🎯 挑战晒卡</span> : null}
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--color-ink)]">
+            <span>
+              #{post.id} · {authorLabel(post)}
+            </span>
+            {post.kind === "trial" ? (
+              <span className="badge badge-blue inline-flex items-center gap-1">
+                <Target className="h-3 w-3" aria-hidden="true" />
+                挑战晒卡
+              </span>
+            ) : null}
           </p>
-          <p className="text-xs text-[var(--color-muted)]">
-            {formatDateTime(post.createdAt)} · {post.status === "published" ? "展示中" : "已下架"} · 💬{" "}
-            {post.commentCount}
+          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-muted)]">
+            <span>
+              {formatDateTime(post.createdAt)} · {post.status === "published" ? "展示中" : "已下架"}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1">
+              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              {post.commentCount}
+            </span>
             {post.reportCount > 0 ? (
-              <span className="ml-2 font-semibold text-[var(--app-danger)]">🚩 {post.reportCount} 次举报</span>
+              <span className="ml-1 inline-flex items-center gap-1 font-semibold text-[var(--app-danger)]">
+                <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                {post.reportCount} 次举报
+              </span>
             ) : null}
           </p>
         </div>
@@ -109,7 +126,7 @@ function PostRow({
               await restorePlazaPost(post.id);
               onRefresh();
             }}
-            className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-[var(--app-danger)] hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-950/30"
+            className="btn btn-sm btn-danger"
           >
             删除
           </DeleteWithUndo>
@@ -140,9 +157,15 @@ function PostRow({
       ) : null}
 
       <div className="mt-3 border-t border-[var(--color-edge)] pt-2.5">
-        <button type="button" onClick={toggleComments} className="text-xs font-semibold text-[var(--color-muted)]">
-          💬 评论（{publishedComments || post.commentCount}）
-          <span className="ml-1">{commentsOpen ? "收起" : "展开"}</span>
+        <button
+          type="button"
+          onClick={toggleComments}
+          aria-expanded={commentsOpen}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+        >
+          <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+          评论（{publishedComments || post.commentCount}）<span>{commentsOpen ? "收起" : "展开"}</span>
+          <ChevronDown className={`h-3.5 w-3.5 transition-transform ${commentsOpen ? "rotate-180" : ""}`} />
         </button>
         {commentsOpen ? (
           <div className="mt-2 space-y-2">

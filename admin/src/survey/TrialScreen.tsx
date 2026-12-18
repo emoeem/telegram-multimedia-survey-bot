@@ -16,6 +16,7 @@ import {
   Send,
   Settings,
   Shield,
+  Sparkles,
   Swords,
   Ticket,
   TriangleAlert,
@@ -748,74 +749,111 @@ export function TrialScreen() {
     }
   };
 
-  const renderHeader = (title: string, subtitle: string, showBack: boolean) => (
-    <header className="sticky top-0 z-10 border-b border-[var(--survey-card-border)] bg-[var(--survey-header-bg)] backdrop-blur-md lg:top-14">
-      <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-5 py-3 lg:max-w-[1200px]">
-        <div className="flex min-w-0 items-center gap-2">
-          {showBack ? (
-            <button type="button" aria-label="返回" className="survey-icon-btn shrink-0" onClick={goHome}>
-              <ArrowLeft className="h-4 w-4" />
+  useEffect(() => {
+    if (!adultAckPack) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setAdultAckPack(null);
+        pendingStartRef.current = null;
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [adultAckPack]);
+
+  const renderHeader = (title: string, subtitle: string, showBack: boolean, withTabs = false) => (
+    <header
+      className={`sticky top-0 z-30 border-b border-[var(--survey-card-border)] bg-[var(--survey-header-bg)] backdrop-blur-md ${
+        showBack ? "lg:top-0" : "lg:top-14"
+      }`}
+    >
+      <div className="mx-auto max-w-xl px-4 pb-2.5 pt-[calc(env(safe-area-inset-top,0px)+10px)] lg:max-w-[1200px]">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            {showBack ? (
+              <button
+                type="button"
+                aria-label="返回小游戏大厅"
+                title="返回小游戏大厅"
+                className="survey-home-link shrink-0"
+                onClick={goHome}
+              >
+                <ArrowLeft className="h-4 w-4 shrink-0" strokeWidth={2.5} />
+                <span>大厅</span>
+              </button>
+            ) : null}
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="shrink-0 text-[var(--survey-primary)]" aria-hidden="true">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <h1 className="truncate text-[15px] font-bold text-[var(--survey-heading)] lg:font-[family-name:var(--fx-font-serif)] lg:text-[17px] lg:tracking-[0.04em]">
+                  {title}
+                </h1>
+              </div>
+              <p className="mt-0.5 truncate text-[11px] text-[var(--survey-muted)]">{subtitle}</p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              aria-label="选择主题"
+              title="选择主题"
+              className="survey-icon-btn"
+              onClick={() => setThemePickerOpen(true)}
+            >
+              <Palette className="h-4 w-4" />
             </button>
-          ) : null}
-          <div className="min-w-0">
-            <p className="truncate text-[15px] font-bold text-[var(--survey-heading)]">{title}</p>
-            <p className="truncate text-[11px] text-[var(--survey-muted)]">{subtitle}</p>
+            <button
+              type="button"
+              aria-label="退出挑战"
+              title="退出挑战"
+              className="survey-icon-btn"
+              onClick={() => closeWebApp()}
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <HelpButton helpKey="trial" />
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <HelpButton helpKey="trial" />
-          <button
-            type="button"
-            aria-label="选择主题"
-            title="选择主题"
-            className="survey-icon-btn"
-            onClick={() => setThemePickerOpen(true)}
-          >
-            <Palette className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            aria-label="退出挑战"
-            title="退出挑战"
-            className="survey-icon-btn"
-            onClick={() => closeWebApp()}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        {withTabs ? (
+          <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5" role="tablist" aria-label="小游戏页签">
+            {(
+              [
+                { id: "home", label: "开局", icon: House },
+                { id: "runs", label: "我的记录", icon: ScrollText },
+                { id: "board", label: "排行榜", icon: Trophy },
+              ] as const
+            ).map((tab) => {
+              const TabIcon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => changeTab(tab.id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors ${
+                    isActive
+                      ? "bg-[var(--survey-primary)] text-[var(--survey-primary-content)]"
+                      : "text-[var(--survey-muted)] hover:bg-[var(--survey-primary-soft)] hover:text-[var(--survey-heading)]"
+                  }`}
+                >
+                  <TabIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
     </header>
-  );
-
-  const renderTabs = () => (
-    <div className="mx-auto max-w-xl px-5 lg:max-w-[1200px]">
-      <div className="flex gap-1.5 overflow-x-auto border-b border-[var(--survey-card-border)] py-2.5">
-        {(
-          [
-            { id: "home", label: "开局", icon: House },
-            { id: "runs", label: "我的记录", icon: ScrollText },
-            { id: "board", label: "排行榜", icon: Trophy },
-          ] as const
-        ).map((tab) => {
-          const TabIcon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => changeTab(tab.id)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors ${
-                activeTab === tab.id
-                  ? "bg-[var(--survey-primary)] text-[var(--survey-primary-content)]"
-                  : "text-[var(--survey-muted)] hover:bg-[var(--survey-primary-soft)]"
-              }`}
-            >
-              <TabIcon className="h-3.5 w-3.5" aria-hidden="true" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-    </div>
   );
 
   // 0106 包级 18+ 确认弹层（原页级门禁 renderGate 的包卡化）：文案与 /s 内嵌
@@ -824,8 +862,20 @@ export function TrialScreen() {
   // trial-adult-ack.ts；与旧全局键 trialAdultAgreement:v1 不互通、不迁移）。
   const renderAdultAckModal = () =>
     adultAckPack ? (
-      <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 px-5">
-        <div className="w-full max-w-md overflow-hidden rounded-[var(--survey-radius)] border border-[var(--survey-card-border)] bg-[var(--survey-card-bg)] shadow-xl">
+      <div
+        className="fixed inset-0 z-50 grid place-items-center bg-black/55 px-5 backdrop-blur-[2px]"
+        role="dialog"
+        aria-modal="true"
+        aria-label="18+ 内容确认"
+        onClick={() => {
+          setAdultAckPack(null);
+          pendingStartRef.current = null;
+        }}
+      >
+        <div
+          className="w-full max-w-md overflow-hidden rounded-[var(--survey-radius)] border border-[var(--survey-card-border)] bg-[var(--survey-card-bg)] shadow-xl"
+          onClick={(event) => event.stopPropagation()}
+        >
           <div className="p-6">
             <div className="rounded-2xl border border-[var(--survey-card-border)] bg-[var(--survey-bg)] p-4 text-[13px] leading-6 text-[var(--survey-body)]">
               <p className="flex items-start gap-1.5">
@@ -974,24 +1024,30 @@ export function TrialScreen() {
               className="survey-card group flex flex-col p-4 transition-[transform,box-shadow] duration-[var(--fx-dur)] ease-[var(--fx-ease)] hover:-translate-y-0.5 hover:shadow-[var(--fx-glow-md)]"
             >
               <span className="flex items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--survey-primary-soft)] text-[var(--survey-primary)]">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[var(--survey-primary-soft)] text-[var(--survey-primary)]">
                   <Swords className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold text-[var(--survey-heading)]">
                     {game.displayName} · 联机对战
                   </span>
-                  <span className="mt-0.5 block text-[11px] text-[var(--survey-muted)]">
-                    {game.minPlayers ?? 2}–{game.maxPlayers ?? game.minPlayers ?? 2} 人 · 等待大厅有房即加
+                  <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--survey-muted)]">
+                    <span className="rounded-full bg-[var(--survey-bg)] px-2 py-0.5">
+                      {game.minPlayers === game.maxPlayers
+                        ? `${game.minPlayers} 人对局`
+                        : `${game.minPlayers ?? 2}–${game.maxPlayers ?? game.minPlayers ?? 2} 人`}
+                    </span>
+                    <span className="rounded-full bg-[var(--survey-bg)] px-2 py-0.5">实时房间</span>
                   </span>
                 </span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--survey-muted)]" aria-hidden="true" />
+                <ArrowRight
+                  className="h-4 w-4 shrink-0 text-[var(--survey-muted)] transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
               </span>
-              {game.description ? (
-                <span className="mt-2.5 line-clamp-2 block text-xs leading-5 text-[var(--survey-muted)]">
-                  {game.description}
-                </span>
-              ) : null}
+              <span className="mt-2 line-clamp-2 block text-xs leading-5 text-[var(--survey-muted)]">
+                {game.description || "进入房间等待大厅，一键加入公开房或创建房间与好友实时对弈。"}
+              </span>
             </a>
           ))
         ) : (
@@ -1000,14 +1056,23 @@ export function TrialScreen() {
             className="survey-card group flex flex-col p-4 transition-[transform,box-shadow] duration-[var(--fx-dur)] ease-[var(--fx-ease)] hover:-translate-y-0.5 hover:shadow-[var(--fx-glow-md)]"
           >
             <span className="flex items-center gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--survey-primary-soft)] text-[var(--survey-primary)]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[var(--survey-primary-soft)] text-[var(--survey-primary)]">
                 <Swords className="h-5 w-5" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-bold text-[var(--survey-heading)]">五子棋 · 联机对战</span>
-                <span className="mt-0.5 block text-[11px] text-[var(--survey-muted)]">等待大厅有房即加</span>
+                <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--survey-muted)]">
+                  <span className="rounded-full bg-[var(--survey-bg)] px-2 py-0.5">实时房间</span>
+                  <span className="rounded-full bg-[var(--survey-bg)] px-2 py-0.5">等待大厅有房即加</span>
+                </span>
               </span>
-              <ArrowRight className="h-4 w-4 shrink-0 text-[var(--survey-muted)]" aria-hidden="true" />
+              <ArrowRight
+                className="h-4 w-4 shrink-0 text-[var(--survey-muted)] transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </span>
+            <span className="mt-2 line-clamp-2 block text-xs leading-5 text-[var(--survey-muted)]">
+              黑白轮流落子，先连成五子的一方获胜；支持一键加入公开房间或创建好友房。
             </span>
           </a>
         )}
@@ -1051,7 +1116,7 @@ export function TrialScreen() {
                     className="block w-full text-left"
                   >
                     <span className="flex items-center gap-3">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--survey-primary-soft)] text-[var(--survey-primary)]">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[var(--survey-primary-soft)] text-[var(--survey-primary)]">
                         <Gamepad2 className="h-5 w-5" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1">
@@ -1956,8 +2021,7 @@ export function TrialScreen() {
       data-theme={resolvedPreset ?? undefined}
       style={{ ...themeVars.vars, ...themeVars.background }}
     >
-      {renderHeader("小游戏", "选一个玩法和包，开始你的挑战", false)}
-      {renderTabs()}
+      {renderHeader("小游戏", "选一个玩法和包，开始你的挑战", false, true)}
       {activeTab === "home" ? renderHomeContent() : activeTab === "runs" ? renderRunsContent() : renderBoardContent()}
       {renderAdultAckModal()}
       {renderThemePicker()}

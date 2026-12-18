@@ -97,6 +97,14 @@ export function TrashPage() {
   if (!items) return <SkeletonPanel lines={6} />;
 
   const selectedItems = items.filter((item) => selected.has(keyOf(item)));
+  const allSelected = items.length > 0 && selectedItems.length === items.length;
+  const toggleAll = () => {
+    if (allSelected) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(items.map(keyOf)));
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -116,21 +124,29 @@ export function TrashPage() {
               到期后由每日 maintenance sweep 自动物理清理；清理前可恢复。
             </p>
           </div>
-          {selectedItems.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={busy}
-                onClick={() => void restore(selectedItems)}
-              >
-                <ArchiveRestore className="h-4 w-4" /> 恢复 {selectedItems.length} 项
-              </button>
-              <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void purgeSelected()}>
-                <Trash2 className="h-4 w-4" /> 彻底删除 {selectedItems.length} 项
-              </button>
-            </div>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {items.length > 0 ? (
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--color-edge)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink)]">
+                <input type="checkbox" checked={allSelected} disabled={busy} onChange={toggleAll} className="h-4 w-4" />
+                {allSelected ? "取消全选" : `全选（${items.length}）`}
+              </label>
+            ) : null}
+            {selectedItems.length > 0 ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy}
+                  onClick={() => void restore(selectedItems)}
+                >
+                  <ArchiveRestore className="h-4 w-4" /> 恢复 {selectedItems.length} 项
+                </button>
+                <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void purgeSelected()}>
+                  <Trash2 className="h-4 w-4" /> 彻底删除 {selectedItems.length} 项
+                </button>
+              </>
+            ) : null}
+          </div>
         </div>
       </section>
 
@@ -176,7 +192,11 @@ export function TrashPage() {
                       return;
                     setBusy(true);
                     try {
-                      await apiSend("DELETE", "/api/admin/trash", { items: [{ kind: item.kind, id: item.id }] });
+                      const result = await apiSend<{ ok: boolean }>("DELETE", "/api/admin/trash", {
+                        items: [{ kind: item.kind, id: item.id }],
+                      });
+                      if (!result.ok) throw new Error("该内容已过期或已被处理，请刷新回收站");
+                      toast({ message: "已彻底删除", variant: "success" });
                       await reload();
                     } catch (requestError) {
                       toast({

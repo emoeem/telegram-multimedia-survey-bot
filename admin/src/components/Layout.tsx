@@ -113,7 +113,7 @@ function isCreatorAllowedPath(path: string): boolean {
 
 function BrandMark() {
   return (
-    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-950/40">
+    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--color-primary)] text-[var(--color-primary-content,#ffffff)] shadow-md shadow-[color-mix(in_srgb,var(--color-primary)_32%,transparent)]">
       <ListChecks className="h-5 w-5" />
     </span>
   );
@@ -154,15 +154,14 @@ export function Layout() {
     });
   }, []);
 
-  // 角色过滤平移到工作区模型：creator 只见问卷工作区（+总览）；未接入
-  // 授权中心的部署隐藏「授权/控制中心」两个 tab。
+  // 角色过滤平移到工作区模型：creator 只见问卷工作区及其允许进入的页签（+总览）；
+  // 未接入授权中心的部署隐藏「授权/控制中心」两个 tab。
   const workspaces = useMemo(() => {
     if (isCreator) {
-      return WORKSPACES.map((workspace) =>
-        workspace.id === "surveys"
-          ? { ...workspace, tabs: workspace.tabs.filter((item) => item.to !== "/imports" && item.to !== "/categories") }
-          : workspace,
-      );
+      return WORKSPACES.filter((workspace) => workspace.id === "surveys").map((workspace) => ({
+        ...workspace,
+        tabs: workspace.tabs.filter((item) => isCreatorAllowedPath(item.to)),
+      }));
     }
     if (licenseCenter) return WORKSPACES;
     return WORKSPACES.map((workspace) =>
@@ -205,15 +204,19 @@ export function Layout() {
     if (/^\/surveys\/\d+\/responses\/\d+$/.test(path)) return "答卷详情";
     if (/^\/surveys\/\d+\/responses$/.test(path)) return "答卷";
     if (/^\/surveys\/\d+\/analytics$/.test(path)) return "统计";
+    if (/^\/surveys\/\d+\/versions$/.test(path)) return "历史版本";
     if (/^\/surveys\/\d+\/scene\/\d+$/.test(path)) return "场景编辑器";
     if (/^\/surveys\/\d+\/editor$/.test(path)) return "问卷编辑器";
     if (/^\/surveys\/\d+/.test(path)) return "问卷详情";
     if (path.startsWith("/surveys")) return "问卷";
+    if (path.startsWith("/categories")) return "分类";
     if (path.startsWith("/responses")) return "答卷动态";
     if (path.startsWith("/imports")) return "导入问卷";
+    if (path.startsWith("/coin-economy")) return "金币经济";
     if (path.startsWith("/users")) return "用户目录";
     if (path.startsWith("/reports")) return "报告归档";
     if (path.startsWith("/templates")) return "报告模板";
+    if (path.startsWith("/cert-content")) return "认证卡内容";
     if (path.startsWith("/web-submissions")) return "网页投稿审核";
     if (path.startsWith("/plaza")) return "树洞";
     if (path.startsWith("/notes")) return "纸条复核";
@@ -244,8 +247,8 @@ export function Layout() {
       navigate(path.replace(/\/responses\/\d+$/, "/responses"));
       return;
     }
-    if (/^\/surveys\/\d+\/(editor|analytics|responses)$/.test(path)) {
-      navigate(path.replace(/\/(editor|analytics|responses)$/, ""));
+    if (/^\/surveys\/\d+\/(editor|analytics|responses|versions)$/.test(path)) {
+      navigate(path.replace(/\/(editor|analytics|responses|versions)$/, ""));
       return;
     }
     if (/^\/surveys\/\d+\//.test(path)) {

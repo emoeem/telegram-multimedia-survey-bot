@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { BookOpen, Bell, Check, ChevronRight, Coins, Lock, Users } from "lucide-react";
 import { PageHeader } from "./PageHeader";
-import { ScreenShell, usePublicTheme, type PublicThemeState } from "./ScreenShell";
+import { ScreenShell, ThemeAction, usePublicTheme, type PublicThemeState } from "./ScreenShell";
 import { EmptyState, ErrorState, LoadingState, SectionHeader } from "./PublicPrimitives";
 import {
   fetchNotifications,
@@ -89,6 +89,7 @@ function SeriesShelfScreen({
         backHref="/me"
         backLabel="我的"
         wide={false}
+        actions={<ThemeAction themeState={themeState} />}
       />
       <main className="mx-auto max-w-xl px-5 pb-16 pt-4 lg:max-w-3xl">
         {seriesList === null ? (
@@ -206,6 +207,7 @@ function SeriesDetailScreen({
         backHref="/series"
         backLabel="书架"
         wide={false}
+        actions={<ThemeAction themeState={themeState} />}
       />
       <main className="mx-auto max-w-xl px-5 pb-16 pt-4 lg:max-w-3xl">
         <div className="mb-4 flex flex-wrap items-center gap-2">

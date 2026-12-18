@@ -38,17 +38,21 @@ const server = createServer(async (req, res) => {
       pathname.startsWith("/showcase") ||
       pathname.startsWith("/me") ||
       pathname.startsWith("/auth") ||
+      pathname.startsWith("/app") ||
+      pathname.startsWith("/help") ||
       pathname.startsWith("/submissions") ||
       pathname.startsWith("/coins") ||
       pathname.startsWith("/gacha") ||
       pathname.startsWith("/notes") ||
       pathname.startsWith("/series")
         ? "/survey.html"
-        : pathname === "/"
-          ? "/index.html"
-          : pathname.startsWith("/fixtures/")
-            ? pathname.slice("/fixtures".length)
-            : pathname;
+        : pathname === "/cert" || pathname === "/cert/"
+          ? "/cert/index.html"
+          : pathname === "/"
+            ? "/index.html"
+            : pathname.startsWith("/fixtures/")
+              ? pathname.slice("/fixtures".length)
+              : pathname;
     const safe = normalize(join(base, relative));
     if (!safe.startsWith(base + sep)) {
       res.writeHead(403);

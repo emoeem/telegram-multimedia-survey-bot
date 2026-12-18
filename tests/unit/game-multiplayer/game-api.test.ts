@@ -324,7 +324,8 @@ describe("game-api 创建-加入-列表流程（DO stub 全链路）", () => {
     );
     expect(response).not.toBeNull();
     expect(response!.status).toBe(200);
-    const payload = (await response!.json()) as { rooms: Array<Record<string, unknown>> };
+    const payload = (await response!.json()) as { ok?: boolean; rooms: Array<Record<string, unknown>> };
+    expect(payload.ok).toBe(true);
     expect(payload.rooms).toHaveLength(1);
     expect(payload.rooms[0]!.roomRef).toBe("room_7");
     // 复核修订：他人 participantHash 不出网（匿名哈希是 web_<participantKey>
@@ -376,6 +377,26 @@ describe("game-api 创建-加入-列表流程（DO stub 全链路）", () => {
       new URL("https://worker/api/game/rooms?mine=1"),
     );
     expect(captured[0]).toContain("host_participant_hash = ?");
+  });
+
+  it("列表支持按 gameType 过滤，且 DO 返回 room_not_found 时自动将 D1 目录行自愈为 closed", async () => {
+    const { db, sqls } = makeDb([[/SELECT id, game_type/, []]]);
+    await handleGameApiRequest(
+      get("/api/game/rooms?status=lobby&gameType=xiangqi"),
+      makeEnv(db, makeCache(), null),
+      new URL("https://worker/api/game/rooms?status=lobby&gameType=xiangqi"),
+    );
+    expect(sqls[0]).toContain("game_type = ?");
+
+    // 未建房的 DO 返回 404 room_not_found → relayDoError 顺手把 D1 僵尸行回收为 closed
+    const { instance } = makeDOInstance();
+    const stateResp = await handleGameApiRequest(
+      get("/api/game/rooms/99/state"),
+      makeEnv(db, makeCache(), makeNamespace(instance)),
+      new URL("https://worker/api/game/rooms/99/state"),
+    );
+    expect(stateResp?.status).toBe(404);
+    expect(sqls.some((sql) => sql.includes("UPDATE game_rooms SET status = ?1"))).toBe(true);
   });
 
   it("GAME_ROOM 绑定缺失：404 game_disabled（客户部署不启用的明确语义）", async () => {

@@ -34,6 +34,22 @@
       容器，骨架自动让位，不需要任何 JS 配合（也正因此不能依赖构建后的 CSS）。
     -->
     <style>
+      html,
+      body {
+        margin: 0;
+        background: #0f0e17;
+        color: #f3eee3;
+      }
+      html[data-theme="dark"],
+      html[data-theme="dark"] body {
+        background: #15191e;
+        color: #ecf9ff;
+      }
+      html[data-theme="light"],
+      html[data-theme="light"] body {
+        background: #f4f6fa;
+        color: #172033;
+      }
       .boot {
         position: fixed;
         inset: 0;
@@ -42,6 +58,7 @@
         align-items: center;
         justify-content: center;
         gap: 14px;
+        background: inherit;
         font-family:
           system-ui,
           -apple-system,
@@ -55,17 +72,20 @@
         border-radius: 14px;
         display: grid;
         place-items: center;
-        font-size: 21px;
         color: #17141f;
-        /* 默认暗金：foxsir 同款金色渐变 #f5d6a8 → #d4a574 → #b8865a。 */
-        background: linear-gradient(135deg, #f5d6a8 0%, #d4a574 60%, #b8865a 100%);
-        box-shadow: 0 10px 24px -10px rgba(212, 165, 116, 0.55);
+        /* 默认暗金：foxsir 同款金色 #d4a574。 */
+        background: #d4a574;
+        box-shadow: 0 10px 24px -10px rgba(212, 165, 116, 0.5);
       }
-      [data-theme="light"] .boot-mark,
-      [data-theme="dark"] .boot-mark {
+      [data-theme="light"] .boot-mark {
         color: #fff;
-        background: linear-gradient(135deg, #4f46e5, #7c74f2);
-        box-shadow: 0 10px 24px -10px rgba(79, 70, 229, 0.55);
+        background: #172033;
+        box-shadow: 0 10px 24px -10px rgba(23, 32, 51, 0.35);
+      }
+      [data-theme="dark"] .boot-mark {
+        color: #15191e;
+        background: #d4a574;
+        box-shadow: 0 10px 24px -10px rgba(212, 165, 116, 0.45);
       }
       .boot-name {
         margin: 0;
@@ -99,18 +119,20 @@
       }
       /* 明/暗两套历史主题下，boot 跟随各自的品牌色。 */
       [data-theme="light"] .boot-name {
-        color: #8a93a6;
+        color: #64748b;
       }
       [data-theme="dark"] .boot-name {
-        color: #78808f;
+        color: #94a3b8;
       }
       [data-theme="light"] .boot-track,
       [data-theme="dark"] .boot-track {
         background: rgba(127, 127, 127, 0.16);
       }
-      [data-theme="light"] .boot-track i,
+      [data-theme="light"] .boot-track i {
+        background: #172033;
+      }
       [data-theme="dark"] .boot-track i {
-        background: #4f46e5;
+        background: #d4a574;
       }
       @media (prefers-reduced-motion: reduce) {
         .boot-track i {
@@ -123,7 +145,20 @@
   <body>
     <div id="root">
       <div class="boot" aria-hidden="true">
-        <div class="boot-mark">✦</div>
+        <div class="boot-mark">
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3z" />
+          </svg>
+        </div>
         <p class="boot-name">问卷平台</p>
         <div class="boot-track"><i></i></div>
       </div>

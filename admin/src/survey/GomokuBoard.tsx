@@ -46,7 +46,7 @@ export function GomokuBoard({
       role="img"
       aria-label="五子棋棋盘"
       onClick={handleClick}
-      className={`aspect-square w-full touch-manipulation select-none ${playable ? "cursor-pointer" : "cursor-default"}`}
+      className={`mx-auto block aspect-square w-full max-w-[540px] touch-manipulation select-none ${playable ? "cursor-pointer" : "cursor-default"}`}
     >
       {/* 棋盘底 + 网格线 */}
       <rect x={0} y={0} width={BOARD_VIEW_SIZE} height={BOARD_VIEW_SIZE} rx={12} fill="#e7c48a" />

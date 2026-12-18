@@ -32,6 +32,18 @@ export interface GameRoomListEntry {
   isMine: boolean;
 }
 
+/** 将 D1 UTC 时间格式化为本地可读时间（避免直接 slice(11,16) 产生 8 小时时差）。 */
+function formatRoomCreatedAt(raw: string): string {
+  if (!raw) return "刚刚";
+  const normalized = raw.includes("T") ? raw : `${raw.replace(" ", "T")}Z`;
+  const parsed = new Date(normalized);
+  if (Number.isNaN(parsed.getTime())) return raw.slice(11, 16) || "刚刚";
+  const diffMin = Math.floor((Date.now() - parsed.getTime()) / 60_000);
+  if (diffMin >= 0 && diffMin < 1) return "刚刚";
+  if (diffMin >= 1 && diffMin < 60) return `${diffMin} 分钟前`;
+  return parsed.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
 export interface GameLobbyEntryProps {
   /** 已注册玩法列表（GET /api/game/types，失败时调用方回退静态列表）。 */
   gameTypes: GameTypeInfo[];
@@ -87,22 +99,35 @@ export function GameLobbyEntry({
       <div className="min-w-0 space-y-4">
         <section className="survey-card p-4">
           <div className="flex items-center justify-between gap-2">
-            <SectionHeader icon={Swords} title="等待中的房间" />
+            <SectionHeader icon={Swords} title="等待中的房间" count={rooms.length > 0 ? rooms.length : undefined} />
             <button
               type="button"
               onClick={onRefreshRooms}
               disabled={roomsLoading}
-              className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-[var(--survey-primary)] transition-opacity hover:opacity-80 disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--survey-primary)] transition-colors hover:bg-[var(--survey-primary-soft)] disabled:opacity-50"
             >
               <RefreshCw className={`h-3 w-3 ${roomsLoading ? "animate-spin" : ""}`} aria-hidden="true" />
               刷新
             </button>
           </div>
           <p className="mt-1 text-[11px] text-[var(--survey-muted)]">
-            {selected?.displayName ?? "联机对战"} · 房间由玩家创建，点「加入」直接进等待大厅
+            {selected?.displayName ?? "联机对战"}
+            {selected
+              ? `（${selected.minPlayers === selected.maxPlayers ? `${selected.minPlayers} 人` : `${selected.minPlayers}–${selected.maxPlayers} 人`}）`
+              : ""}{" "}
+            · 房间由玩家创建，点「加入」直接进等待大厅
           </p>
           {roomsError ? (
-            <p className="mt-2 text-xs text-[var(--app-danger)]">{roomsError}</p>
+            <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-[color-mix(in_srgb,var(--app-danger)_28%,transparent)] bg-[color-mix(in_srgb,var(--app-danger)_8%,transparent)] px-3 py-2">
+              <p className="text-xs text-[var(--app-danger)]">{roomsError}</p>
+              <button
+                type="button"
+                onClick={onRefreshRooms}
+                className="shrink-0 text-xs font-semibold text-[var(--survey-primary)] underline"
+              >
+                重试
+              </button>
+            </div>
           ) : roomsLoading ? (
             <div className="mt-3 space-y-2">
               {[0, 1].map((i) => (
@@ -124,24 +149,26 @@ export function GameLobbyEntry({
               {rooms.map((room) => (
                 <div
                   key={room.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--survey-card-border)] bg-[var(--survey-card-bg)] px-3 py-2.5"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--survey-card-border)] bg-[var(--survey-card-bg)] px-3 py-2.5 transition-colors hover:border-[color-mix(in_srgb,var(--survey-primary)_45%,var(--survey-card-border))]"
                 >
                   <span className="min-w-0">
                     <span className="block text-[13px] font-semibold text-[var(--survey-heading)]">
                       房间 #{room.id}
                       {room.isMine ? (
-                        <span className="ml-1.5 text-[10px] font-bold text-[var(--survey-primary)]">我的</span>
+                        <span className="ml-1.5 rounded-full bg-[var(--survey-primary-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--survey-primary)]">
+                          我的
+                        </span>
                       ) : null}
                     </span>
                     <span className="mt-0.5 block text-[11px] text-[var(--survey-muted)]">
-                      {room.createdAt.slice(11, 16)} 创建 · 等待玩家中
+                      {formatRoomCreatedAt(room.createdAt)}创建 · 等待玩家中
                     </span>
                   </span>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => onJoinRoom(room.id)}
-                    className="btn btn-sm shrink-0 disabled:opacity-50"
+                    className="btn btn-sm btn-primary shrink-0 disabled:opacity-50"
                   >
                     加入
                   </button>

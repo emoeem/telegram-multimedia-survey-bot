@@ -175,13 +175,31 @@ export interface GameRoomListItem {
 
 export async function fetchGameRooms(
   status: "lobby" | "playing" = "lobby",
+  gameType?: string,
 ): Promise<GameApiResult<{ rooms: GameRoomListItem[] }>> {
-  const result = await callGameApi(`/api/game/rooms?status=${status}&limit=50`, { method: "GET" });
-  if (!result.ok) return result;
-  return {
-    ok: true,
-    data: { rooms: ((result.data as { rooms?: GameRoomListItem[] }).rooms ?? []) as GameRoomListItem[] },
-  };
+  const params = new URLSearchParams({ status, limit: "50" });
+  if (gameType) params.set("gameType", gameType);
+  try {
+    const response = await fetch(`/api/game/rooms?${params.toString()}`, {
+      method: "GET",
+      headers: { ...identityHeaders() },
+    });
+    const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body) return { ok: false, error: { code: "network_error", message: gameErrorText("network_error") } };
+    if (body.ok === false) {
+      const code = typeof body.code === "string" ? body.code : "unknown_error";
+      return {
+        ok: false,
+        error: { code, message: gameErrorText(code, typeof body.message === "string" ? body.message : null) },
+      };
+    }
+    if (Array.isArray(body.rooms)) {
+      return { ok: true, data: { rooms: body.rooms as GameRoomListItem[] } };
+    }
+    return { ok: false, error: { code: "bad_response", message: gameErrorText("bad_response") } };
+  } catch {
+    return { ok: false, error: { code: "network_error", message: gameErrorText("network_error") } };
+  }
 }
 
 /** 加入（或重入）房间：已是玩家时服务端幂等返回当前视图。 */
@@ -238,6 +256,8 @@ export interface GameRoomConnectionOptions {
   onChat?: (message: GameChatMessage) => void;
   /** 进房/重连时的文字聊天补发（服务端按人裁剪；语音/图片不落盘不在历史里）。缺省忽略。 */
   onChatHistory?: (messages: GameChatMessage[]) => void;
+  /** 通道形态切换通知：WS 降级到 REST 轮询时通知屏层禁用仅限 WS 的聊天输入。 */
+  onTransport?: (mode: "ws" | "polling") => void;
 }
 
 /**
@@ -562,15 +582,18 @@ const POLL_CHAT_NOTICE = "实时通道受限，已切换轮询模式：房间聊
  */
 class GameRoomPollingConnection {
   private disposed = false;
+  private started = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private lastVersion: number | null = null;
-  private opened = false;
+  private isConnected = false;
+  private consecutiveErrors = 0;
   private chatNoticeShown = false;
 
   constructor(private readonly options: GameRoomConnectionOptions) {}
 
   connect(): void {
-    if (this.disposed || this.timer !== null) return;
+    if (this.disposed || this.started) return;
+    this.started = true;
     this.options.onStatus("connecting", 1);
     void this.poll();
   }
@@ -688,12 +711,15 @@ class GameRoomPollingConnection {
         this.dispose();
         return;
       }
-      this.options.onStatus("closed", 1);
+      this.isConnected = false;
+      this.consecutiveErrors += 1;
+      this.options.onStatus("closed", this.consecutiveErrors);
       this.schedule(POLL_ERROR_BACKOFF_MS);
       return;
     }
-    if (!this.opened) {
-      this.opened = true;
+    if (!this.isConnected) {
+      this.isConnected = true;
+      this.consecutiveErrors = 0;
       this.options.onStatus("open", 0);
     }
     if (result.data.view.version !== this.lastVersion) {
@@ -801,6 +827,7 @@ export class GameRoomConnection {
     this.inner = null;
     const polling = new GameRoomPollingConnection(this.options);
     this.inner = polling;
+    this.options.onTransport?.("polling");
     this.options.onNotice(POLL_CHAT_NOTICE);
     polling.connect();
   }

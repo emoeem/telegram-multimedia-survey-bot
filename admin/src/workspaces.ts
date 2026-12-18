@@ -200,25 +200,30 @@ export interface FeatureMapWorkspace {
  * 不猜语义（tab 级 draft/published/closed/archived 精确计数需追加拉取
  * SurveyListData，属于可选第二步，会引入新的 D1 行读成本——审计 3.2）。
  */
-export function buildFeatureMap(counts: FeatureMapCounts): FeatureMapWorkspace[] {
-  return WORKSPACES_BY_ORDER.map((workspace) => ({
-    number: String(workspace.order),
-    id: workspace.id,
-    label: workspace.label,
-    hint: workspace.hint,
-    entry: workspace.entry,
-    badges:
-      workspace.id === "surveys"
-        ? [
-            { label: "问卷", value: counts.surveys },
-            { label: "已发布", value: counts.publishedSurveys },
-          ]
-        : [],
-    tabs: workspace.tabs.map((tab) => ({
-      number: tabNumberOf(workspace, tab),
-      label: tab.label,
-      to: tab.to,
-      hint: tab.hint,
-    })),
-  }));
+export function buildFeatureMap(
+  counts: FeatureMapCounts,
+  workspaces: readonly Workspace[] = WORKSPACES_BY_ORDER,
+): FeatureMapWorkspace[] {
+  return [...workspaces]
+    .sort((a, b) => a.order - b.order)
+    .map((workspace) => ({
+      number: String(workspace.order),
+      id: workspace.id,
+      label: workspace.label,
+      hint: workspace.hint,
+      entry: workspace.entry,
+      badges:
+        workspace.id === "surveys"
+          ? [
+              { label: "问卷", value: counts.surveys },
+              { label: "已发布", value: counts.publishedSurveys },
+            ]
+          : [],
+      tabs: workspace.tabs.map((tab) => ({
+        number: tabNumberOf(workspace, tab),
+        label: tab.label,
+        to: tab.to,
+        hint: tab.hint,
+      })),
+    }));
 }

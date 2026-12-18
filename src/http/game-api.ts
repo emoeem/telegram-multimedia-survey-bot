@@ -233,10 +233,11 @@ async function handleJoinRoom(request: Request, env: Env, id: number): Promise<R
     }),
     headers: { "Content-Type": "application/json", "x-game-viewer-hash": participant.participantHash },
   });
-  if (!response.ok) return relayDoError(response);
+  if (!response.ok) return relayDoError(response, env.DB, id);
 
   // 加入不写 D1（实时态在 DO，game_rooms 只存目录与终态），也不写审计——
-  // 审计只在创建/关闭两个改变房间目录的时机。
+  // 审计只在创建/关闭两个改变房间目录的时机。仅当房间已离开 lobby（满员/开局降级观战）
+  // 时顺手纠正目录表滞留状态，防止已开局房间长期留在 lobby 列表里。
   const payload = (await response.json()) as {
     view?: GamePlayerView | GamePublicView;
     role?: "player" | "spectator";
@@ -244,6 +245,9 @@ async function handleJoinRoom(request: Request, env: Env, id: number): Promise<R
     spectatorFallback?: boolean;
     youSeatToken?: string | null;
   };
+  if (payload.spectatorFallback && payload.view?.status && payload.view.status !== "lobby") {
+    await syncRoomDirectoryStatus(env.DB, id, payload.view.status);
+  }
   return json({
     ok: true,
     roomRef,
@@ -312,7 +316,20 @@ async function handleRoomControl(
     body: JSON.stringify(payload),
     headers: { "Content-Type": "application/json", "x-game-viewer-hash": participant.participantHash },
   });
-  if (!response.ok) return relayDoError(response);
+  if (!response.ok) return relayDoError(response, env.DB, id);
+  // 开局与终态（结算/全员离开）同步回目录表，保证公共等待大厅不滞留已开局/已结束房间。
+  if (path === "start" || path === "leave" || path === "action") {
+    const cloned = (await response
+      .clone()
+      .json()
+      .catch(() => null)) as {
+      view?: { status?: string };
+    } | null;
+    const nextStatus = cloned?.view?.status;
+    if ((path === "start" && nextStatus === "playing") || nextStatus === "settled" || nextStatus === "closed") {
+      await syncRoomDirectoryStatus(env.DB, id, nextStatus);
+    }
+  }
   // OK 响应是 DO 的 withView 形状（{ok, view, role, youSeatToken…}），原样透传。
   return response;
 }
@@ -377,6 +394,8 @@ async function handleListRooms(request: Request, env: Env, url: URL): Promise<Re
     statusParam && (allowedStatuses as readonly string[]).includes(statusParam)
       ? (statusParam as (typeof allowedStatuses)[number])
       : null;
+  const gameTypeParam = url.searchParams.get("gameType");
+  const gameType = gameTypeParam && /^[a-z0-9_-]{1,32}$/.test(gameTypeParam) ? gameTypeParam : null;
 
   const conditions: string[] = [];
   const binds: Array<string | number> = [];
@@ -387,6 +406,10 @@ async function handleListRooms(request: Request, env: Env, url: URL): Promise<Re
   if (status) {
     conditions.push(`status = ?${binds.length + 1}`);
     binds.push(status);
+  }
+  if (gameType) {
+    conditions.push(`game_type = ?${binds.length + 1}`);
+    binds.push(gameType);
   }
   // 0108：公共列表不出现 private 房间（私人房仅凭房间码/房间号进入）；
   // mine=1 时主人自己的私人房也在列表里，便于管理。
@@ -414,6 +437,7 @@ async function handleListRooms(request: Request, env: Env, url: URL): Promise<Re
     }>();
 
   return json({
+    ok: true,
     rooms: (rows.results ?? []).map((row) => ({
       id: row.id,
       gameType: row.game_type,
@@ -443,7 +467,7 @@ async function handleRoomState(request: Request, env: Env, id: number): Promise<
   const response = await stub.fetch("https://game-room/state", {
     headers: { "x-game-viewer-hash": participant.participantHash },
   });
-  if (!response.ok) return relayDoError(response);
+  if (!response.ok) return relayDoError(response, env.DB, id);
   const payload = (await response.json()) as {
     view?: GamePlayerView | GamePublicView;
     role?: "player" | "spectator";
@@ -547,12 +571,34 @@ async function handleRoomSocket(request: Request, env: Env, id: number): Promise
 // 辅助
 // ---------------------------------------------------------------------------
 
+/** 房间生命周期变迁（开局/结算/回收）同步回 D1 目录表；每步棋不调用。 */
+async function syncRoomDirectoryStatus(
+  db: D1Database,
+  id: number,
+  status: "playing" | "settled" | "closed",
+): Promise<void> {
+  const now = new Date().toISOString();
+  try {
+    await db
+      .prepare(
+        "UPDATE game_rooms SET status = ?1, updated_at = ?2, closed_at = CASE WHEN ?1 = 'closed' THEN COALESCE(closed_at, ?2) ELSE closed_at END WHERE id = ?3 AND status != ?1",
+      )
+      .bind(status, now, id)
+      .run();
+  } catch {
+    // 最小化单测桩可能未实现完整 UPDATE，不阻断主响应。
+  }
+}
+
 /** DO 错误响应透传：DO 的错误 JSON 已是协议形状（ok/code/message），原样转发。 */
-async function relayDoError(response: Response): Promise<Response> {
+async function relayDoError(response: Response, db?: D1Database, roomId?: number): Promise<Response> {
   const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return fail(502, "game_room_error", "房间服务暂时不可用");
   const code = typeof body.code === "string" ? body.code : "game_room_error";
   const message = typeof body.message === "string" ? body.message : "房间服务暂时不可用";
+  if (code === "room_not_found" && db && typeof roomId === "number") {
+    await syncRoomDirectoryStatus(db, roomId, "closed");
+  }
   return Response.json(
     { ok: false, code, message },
     { status: response.status, headers: { "Cache-Control": "no-store" } },

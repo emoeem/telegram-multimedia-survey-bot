@@ -1,7 +1,6 @@
 import type { SyntheticEvent } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowLeft,
   ArrowRight,
   ChevronDown,
   EyeOff,
@@ -249,7 +248,7 @@ function TreeHolePost({
 
       {open ? (
         <div className="mt-3 space-y-2.5 border-t border-[var(--survey-card-border)]/60 pt-3">
-          {commentsError ? <p className="text-xs text-red-500">{commentsError}</p> : null}
+          {commentsError ? <p className="text-xs text-[var(--app-danger)]">{commentsError}</p> : null}
           {comments === null ? (
             <p className="text-xs text-[var(--survey-muted)]">加载评论…</p>
           ) : comments.length === 0 ? (
@@ -337,7 +336,7 @@ function TreeHolePost({
               {busy ? "发送中…" : "发送"}
             </button>
           </div>
-          {message ? <p className="text-xs text-red-500">{message}</p> : null}
+          {message ? <p className="text-xs text-[var(--app-danger)]">{message}</p> : null}
         </div>
       ) : null}
       {lightboxUrl ? <ImageLightbox url={lightboxUrl} onClose={() => setLightboxUrl(null)} /> : null}
@@ -560,17 +559,20 @@ function ProfileDetailScreen({ profileId }: { profileId: number }) {
   const [profile, setProfile] = useState<PlazaProfileItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const themeState = usePublicTheme();
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setError(null);
     fetchPlazaProfile(profileId)
       .then((response) => {
         if (!cancelled) setProfile(response.profile);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "资料加载失败");
+        if (!cancelled) setError(err instanceof Error ? err.message : "答卷档案加载失败");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -578,7 +580,7 @@ function ProfileDetailScreen({ profileId }: { profileId: number }) {
     return () => {
       cancelled = true;
     };
-  }, [profileId]);
+  }, [profileId, reloadKey]);
 
   const headingIndex = profile
     ? profile.fields.findIndex((field) => /姓名|名字|昵称|称呼|name/i.test(field.title))
@@ -589,34 +591,20 @@ function ProfileDetailScreen({ profileId }: { profileId: number }) {
 
   return (
     <ScreenShell themeState={themeState}>
-      <header className="sticky top-0 z-10 border-b border-[var(--survey-card-border)] bg-[var(--survey-header-bg)] backdrop-blur-md lg:top-14">
-        <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-5 py-3 lg:max-w-3xl">
-          {/* 返回来源页签：广场默认页签已是树洞（plaza-tab.ts），档案详情的返回
-              必须显式带 ?tab=profiles，才落回用户进来的答卷档案墙。 */}
-          <a
-            href="/plaza?tab=profiles"
-            className="flex items-center gap-1.5 text-sm font-semibold text-[var(--survey-heading)]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            返回广场
-          </a>
-          <p className="text-[13px] font-semibold text-[var(--survey-muted)]">答卷档案</p>
-        </div>
-      </header>
+      <PageHeader
+        title="答卷档案"
+        subtitle={headingField?.value ?? undefined}
+        titleIcon={<Users className="h-4 w-4" />}
+        backHref="/plaza?tab=profiles"
+        backLabel="广场"
+        wide={false}
+        actions={<ThemeAction themeState={themeState} />}
+      />
       <main className="mx-auto max-w-xl px-5 py-5 lg:max-w-3xl">
         {loading ? (
-          <p className="py-16 text-center text-sm text-[var(--survey-muted)]">加载中…</p>
+          <LoadingState label="正在加载答卷档案" rows={3} />
         ) : error || !profile ? (
-          <div className="rounded-[var(--survey-radius)] border border-[var(--survey-card-border)] bg-[var(--survey-card-bg)] p-8 text-center">
-            <p className="text-sm text-[var(--survey-body)]">{error ?? "资料不存在或未公开"}</p>
-            {/* 同返回广场：档案详情的落点是答卷档案墙，显式带 ?tab=profiles。 */}
-            <a
-              href="/plaza?tab=profiles"
-              className="mt-4 inline-block rounded-[var(--survey-button-radius)] bg-[var(--survey-primary)] px-6 py-2.5 text-sm font-semibold text-[var(--survey-primary-content)]"
-            >
-              回广场逛逛
-            </a>
-          </div>
+          <ErrorState message={error ?? "该答卷档案不存在或未公开"} onRetry={() => setReloadKey((key) => key + 1)} />
         ) : (
           <article className="overflow-hidden rounded-[var(--survey-radius)] border border-[var(--survey-card-border)] bg-[var(--survey-card-bg)]">
             {profile.images.length > 0 ? (
@@ -688,6 +676,20 @@ function PlazaFeedScreen() {
   const [reloadKey, setReloadKey] = useState(0);
   const themeState = usePublicTheme();
   const [composerOpen, setComposerOpen] = useState(false);
+
+  const selectPlazaTab = useCallback((nextTab: Tab) => {
+    setTab(nextTab);
+    const url = new URL(window.location.href);
+    if (nextTab === "treehole") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", nextTab);
+    window.history.replaceState(null, "", url.toString());
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => setTab(plazaTabFromSearch(window.location.search));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   const [content, setContent] = useState("");
   const [anonymous, setAnonymous] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -722,6 +724,25 @@ function PlazaFeedScreen() {
       cancelled = true;
     };
   }, [tab, reloadKey]);
+
+  useEffect(() => {
+    if (!composerOpen && !reportTarget) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (reportTarget && !reportBusy) {
+        setReportTarget(null);
+      } else if (composerOpen && !submitting) {
+        setComposerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [composerOpen, reportBusy, reportTarget, submitting]);
 
   const openComposer = () => {
     setComposerMessage(null);
@@ -832,7 +853,9 @@ function PlazaFeedScreen() {
           helpKey="plaza"
           title="广场"
           subtitle="答卷档案 · 树洞心里话"
-          wide={false}
+          titleIcon={<TreePine className="h-4 w-4" />}
+          backHref={null}
+          wide
           actions={
             <>
               <ThemeAction themeState={themeState} />
@@ -858,7 +881,7 @@ function PlazaFeedScreen() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id)}
+                onClick={() => selectPlazaTab(item.id)}
                 aria-pressed={tab === item.id}
                 className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[var(--survey-button-radius)] border px-3 py-2 text-[13px] font-semibold transition-colors ${
                   tab === item.id
@@ -984,20 +1007,27 @@ function PlazaFeedScreen() {
             type="button"
             aria-label="投稿树洞"
             onClick={openComposer}
-            className="fixed bottom-[calc(env(safe-area-inset-bottom)+84px)] right-5 z-20 flex items-center justify-center rounded-full bg-[var(--survey-primary)] p-4 text-[var(--survey-primary-content)] shadow-lg"
+            className="fixed bottom-[calc(env(safe-area-inset-bottom)+84px)] right-5 z-20 inline-flex items-center justify-center gap-2 rounded-full bg-[var(--survey-primary)] p-4 text-sm font-bold text-[var(--survey-primary-content)] shadow-lg transition-[transform,box-shadow] duration-[var(--fx-dur-fast)] ease-[var(--fx-ease)] hover:-translate-y-0.5 hover:shadow-[var(--fx-glow-md)] active:scale-95 lg:bottom-8 lg:right-8 lg:px-5 lg:py-3.5"
           >
-            <Pencil className="h-5 w-5" />
+            <Pencil className="h-5 w-5 lg:h-4 lg:w-4" aria-hidden="true" />
+            <span className="hidden lg:inline">写树洞</span>
           </button>
         ) : null}
 
         {composerOpen ? (
-          <div className="fixed inset-0 z-30">
+          <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-5">
             <button
+              type="button"
               aria-label="关闭投稿"
-              className="absolute inset-0 bg-black/40"
+              className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
               onClick={() => setComposerOpen(false)}
             />
-            <div className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-[var(--survey-card-border)] bg-[var(--survey-card-bg)] p-5 pb-[calc(env(safe-area-inset-bottom)+20px)] shadow-[0_-12px_40px_-16px_rgba(15,23,42,.3)]">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="投稿树洞"
+              className="relative z-10 w-full rounded-t-3xl border-t border-[var(--survey-card-border)] bg-[var(--survey-card-bg)] p-5 pb-[calc(env(safe-area-inset-bottom)+20px)] shadow-[0_-12px_40px_-16px_rgba(15,23,42,.3)] sm:max-w-lg sm:rounded-[var(--survey-radius)] sm:border sm:pb-5 sm:shadow-2xl"
+            >
               <div className="flex items-center justify-between">
                 <span className="text-[15px] font-semibold text-[var(--survey-heading)]">投稿树洞</span>
                 <button
@@ -1107,9 +1137,16 @@ function PlazaFeedScreen() {
           <div
             className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-5"
             role="dialog"
+            aria-modal="true"
             aria-label={reportTarget.kind === "post" ? "举报此帖" : "举报此评论"}
+            onClick={() => {
+              if (!reportBusy) setReportTarget(null);
+            }}
           >
-            <div className="w-full max-w-sm rounded-[var(--survey-radius)] border border-[var(--survey-card-border)] bg-[var(--survey-card-bg)] p-5 shadow-2xl">
+            <div
+              className="w-full max-w-sm rounded-[var(--survey-radius)] border border-[var(--survey-card-border)] bg-[var(--survey-card-bg)] p-5 shadow-2xl"
+              onClick={(event) => event.stopPropagation()}
+            >
               <div className="flex items-start justify-between">
                 <h3 className="text-sm font-bold text-[var(--survey-heading)]">
                   {reportTarget.kind === "post" ? "举报此帖" : "举报此评论"}

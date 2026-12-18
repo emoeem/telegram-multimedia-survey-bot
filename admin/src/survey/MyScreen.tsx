@@ -694,15 +694,9 @@ export function MyScreen() {
                 ) : null}
               </section>
             </div>
-            {/* 成就徽章墙（目录与解锁状态都来自服务端） */}
-            {overview.achievements?.items?.length ? (
-              <div className="lg:col-span-12 [&>div]:h-full">
-                <AchievementWall overview={overview.achievements} />
-              </div>
-            ) : null}
-            {/* 入口（M9 视觉重排）：三行合一张分组卡，bare 行式 */}{" "}
-            <div className="lg:col-span-12">
-              <section className="survey-card p-2">
+            {/* 入口（M9 视觉重排）：三行合一张分组卡，≥lg 与左侧「我的答卷档案」并排 6+6 等高补齐 */}
+            <div className="lg:col-span-6">
+              <section className="survey-card flex h-full flex-col justify-center p-2">
                 <EntryRow bare href="/trial" icon={Target} title="挑战任务" subtitle="查看完整对局记录与排行榜" />
                 <div className="mx-3 my-1 border-t border-[var(--survey-card-border)]" role="presentation" />
                 {/* 应用中心（2026-11-20 P0 加固批次 M1）：四功能区聚合入口，
@@ -719,6 +713,12 @@ export function MyScreen() {
                 />
               </section>
             </div>
+            {/* 成就徽章墙（目录与解锁状态都来自服务端） */}
+            {overview.achievements?.items?.length ? (
+              <div className="lg:col-span-12 [&>div]:h-full">
+                <AchievementWall overview={overview.achievements} />
+              </div>
+            ) : null}
           </>
         )}
       </main>
