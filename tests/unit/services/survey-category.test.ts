@@ -38,7 +38,8 @@ function makeDb(handlers: {
   run?: (sql: string, binds: unknown[]) => unknown;
 }) {
   const statements: StatementStub[] = [];
-  const batch = vi.fn(async (items: StatementStub[]) => items.map((item) => item.run()));
+  // D1 的 batch 返回的是各语句的结果（已 await），桩也必须等 run() 落定。
+  const batch = vi.fn(async (items: StatementStub[]) => Promise.all(items.map((item) => item.run())));
   const db = {
     prepare: vi.fn((sql: string) => {
       const statement: StatementStub = {

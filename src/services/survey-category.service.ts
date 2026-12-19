@@ -230,6 +230,13 @@ export async function deleteCategory(db: D1Database, id: number): Promise<boolea
 }
 
 /**
+ * D1 caps a statement at 100 bound parameters while a bulk assign may carry
+ * 200 ids (two bindings go to the category and the timestamp), so the UPDATE is
+ * sent 90 ids at a time inside one batch.
+ */
+const BULK_SURVEY_ID_BATCH_SIZE = 90;
+
+/**
  * 批量归类。categoryId = null 表示清空（回到未分类）。
  * 一次最多 200 份，与批量分级的上限保持一致。
  */
@@ -239,12 +246,20 @@ export async function assignCategoryToSurveys(
   categoryId: number | null,
 ): Promise<number> {
   if (!surveyIds.length) return 0;
-  const placeholders = surveyIds.map(() => "?").join(",");
-  const result = await db
-    .prepare(`UPDATE surveys SET category_id = ?, updated_at = ? WHERE id IN (${placeholders}) AND deleted_at IS NULL`)
-    .bind(categoryId, nowIso(), ...surveyIds)
-    .run();
-  return Number(result.meta?.changes ?? 0);
+  const timestamp = nowIso();
+  const statements: D1PreparedStatement[] = [];
+  for (let start = 0; start < surveyIds.length; start += BULK_SURVEY_ID_BATCH_SIZE) {
+    const batch = surveyIds.slice(start, start + BULK_SURVEY_ID_BATCH_SIZE);
+    statements.push(
+      db
+        .prepare(
+          `UPDATE surveys SET category_id = ?, updated_at = ? WHERE id IN (${batch.map(() => "?").join(",")}) AND deleted_at IS NULL`,
+        )
+        .bind(categoryId, timestamp, ...batch),
+    );
+  }
+  const results = await db.batch(statements);
+  return results.reduce((total, result) => total + Number(result.meta?.changes ?? 0), 0);
 }
 
 export function isCategoryWriteError(value: SurveyCategory | CategoryWriteError): value is CategoryWriteError {

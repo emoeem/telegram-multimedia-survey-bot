@@ -18,6 +18,13 @@ import { getSurveyCoinAccess } from "../../services/coin/unlock.service";
 import { Env } from "../../index";
 import { createExportJobSender } from "../../services/export-job-dispatch.service";
 
+/**
+ * D1 caps a statement at 100 bound parameters while the selector allows 200
+ * ids, so bulk writes go out in batches of 90 (two bindings are already taken
+ * by the value and the timestamp).
+ */
+const BULK_SURVEY_ID_BATCH_SIZE = 90;
+
 export async function handleAdminSurveysWrite(
   request: Request,
   url: URL,
@@ -29,7 +36,7 @@ export async function handleAdminSurveysWrite(
   const db = env.DB;
 
   // POST /api/admin/surveys/bulk-rating — 批量标注内容分级（仅管理员）。
-  // 一条 UPDATE ... IN 搞定并统一 bump updated_at（翻新公开目录缓存）。
+  // 按 90 一批的 UPDATE ... IN 搞定并统一 bump updated_at（翻新公开目录缓存）。
   // 注意必须在数字 ID 匹配之前：bulk-rating 不是数字，否则会被提前 return null。
   if (request.method === "POST" && url.pathname === "/api/admin/surveys/bulk-rating") {
     if (!isAdmin) return fail(403, "forbidden", "仅管理员可批量调整内容分级");
@@ -40,22 +47,28 @@ export async function handleAdminSurveysWrite(
     if (!ids.length) return fail(400, "validation_failed", "请选择至少一份问卷");
     if (ids.length > 200) return fail(400, "validation_failed", "一次最多标注 200 份");
     if (rating !== "all" && rating !== "r18") return fail(400, "validation_failed", "内容分级必须是 all 或 r18");
-    const placeholders = ids.map(() => "?").join(",");
     const timestamp = new Date().toISOString();
-    const result = await db
-      .prepare(
-        `UPDATE surveys SET content_rating = ?, updated_at = ? WHERE id IN (${placeholders}) AND deleted_at IS NULL`,
-      )
-      .bind(rating, timestamp, ...ids)
-      .run();
+    const statements: D1PreparedStatement[] = [];
+    for (let start = 0; start < ids.length; start += BULK_SURVEY_ID_BATCH_SIZE) {
+      const batch = ids.slice(start, start + BULK_SURVEY_ID_BATCH_SIZE);
+      statements.push(
+        db
+          .prepare(
+            `UPDATE surveys SET content_rating = ?, updated_at = ? WHERE id IN (${batch.map(() => "?").join(",")}) AND deleted_at IS NULL`,
+          )
+          .bind(rating, timestamp, ...batch),
+      );
+    }
+    const results = await db.batch(statements);
+    const changed = results.reduce((total, result) => total + Number(result.meta?.changes ?? 0), 0);
     await writeAudit(db, {
       actorUserId: user.id,
       action: "survey.bulk_rating",
       entityType: "survey",
       entityId: null,
-      after: { ids, rating, changed: result.meta?.changes ?? 0 },
+      after: { ids, rating, changed },
     });
-    return json({ ok: true, changed: result.meta?.changes ?? 0 });
+    return json({ ok: true, changed });
   }
 
   const surveyMatch = url.pathname.match(/^\/api\/admin\/surveys\/(\d+)(\/.*)?$/);

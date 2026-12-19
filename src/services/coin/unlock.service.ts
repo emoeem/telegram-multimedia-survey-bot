@@ -16,6 +16,23 @@ import { HASH_SET_SQL } from "../identity-link.service";
  */
 
 /**
+ * D1 caps every statement at 100 bound parameters, and the public list hands
+ * over up to 200 survey ids (its LIMIT). One `IN (?,?,…)` therefore started
+ * failing with "too many SQL variables" as soon as the site passed 100
+ * published surveys, taking the whole survey home page down with it. 90 matches
+ * the repository batch sizes and leaves room for other bindings.
+ */
+const COIN_PRICE_ID_BATCH_SIZE = 90;
+
+interface CoinAccessListRow {
+  survey_id: number;
+  enabled: number;
+  base_price: number;
+  auto_price: number;
+  fixed_price: number | null;
+}
+
+/**
  * 列表页批量定价：一次查访问配置、一次分组统计近 30 天完成量，之后纯计算。
  * 不写库（列表是高频只读路径；价格缓存由详情页的 computePrice 负责），
  * 但公式与 computePrice 完全一致，因此列表价与解锁实收价不会打架。
@@ -24,21 +41,19 @@ import { HASH_SET_SQL } from "../identity-link.service";
 export async function resolveListCoinPrices(db: D1Database, surveyIds: number[]): Promise<Map<number, number>> {
   const prices = new Map<number, number>();
   if (surveyIds.length === 0) return prices;
-  const placeholders = surveyIds.map(() => "?").join(",");
-  const accessRows = await db
-    .prepare(
-      `SELECT survey_id, enabled, base_price, auto_price, fixed_price
-       FROM survey_coin_access WHERE enabled = 1 AND survey_id IN (${placeholders})`,
-    )
-    .bind(...surveyIds)
-    .all<{
-      survey_id: number;
-      enabled: number;
-      base_price: number;
-      auto_price: number;
-      fixed_price: number | null;
-    }>();
-  const enabled = accessRows.results ?? [];
+  const enabled: CoinAccessListRow[] = [];
+  for (let start = 0; start < surveyIds.length; start += COIN_PRICE_ID_BATCH_SIZE) {
+    const batch = surveyIds.slice(start, start + COIN_PRICE_ID_BATCH_SIZE);
+    const placeholders = batch.map(() => "?").join(",");
+    const result = await db
+      .prepare(
+        `SELECT survey_id, enabled, base_price, auto_price, fixed_price
+         FROM survey_coin_access WHERE enabled = 1 AND survey_id IN (${placeholders})`,
+      )
+      .bind(...batch)
+      .all<CoinAccessListRow>();
+    enabled.push(...(result.results ?? []));
+  }
   if (enabled.length === 0) return prices;
 
   const config = await loadCoinConfig(db);
@@ -47,16 +62,17 @@ export async function resolveListCoinPrices(db: D1Database, surveyIds: number[])
     .filter((row) => Number(row.auto_price) === 1 && row.fixed_price == null)
     .map((row) => Number(row.survey_id));
   const completions = new Map<number, number>();
-  if (autoPricedIds.length > 0) {
-    const autoPlaceholders = autoPricedIds.map(() => "?").join(",");
+  for (let start = 0; start < autoPricedIds.length; start += COIN_PRICE_ID_BATCH_SIZE) {
+    const batch = autoPricedIds.slice(start, start + COIN_PRICE_ID_BATCH_SIZE);
+    const placeholders = batch.map(() => "?").join(",");
     const rows = await db
       .prepare(
         `SELECT survey_id, COUNT(*) AS n FROM survey_responses
          WHERE status = 'completed' AND created_at >= datetime('now', '-30 days')
-           AND survey_id IN (${autoPlaceholders})
+           AND survey_id IN (${placeholders})
          GROUP BY survey_id`,
       )
-      .bind(...autoPricedIds)
+      .bind(...batch)
       .all<{ survey_id: number; n: number }>();
     for (const row of rows.results ?? []) completions.set(Number(row.survey_id), Number(row.n));
   }
