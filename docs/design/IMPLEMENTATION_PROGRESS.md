@@ -117,3 +117,18 @@ D1 修复验证点：0107 索引已实证在生产（探针）；下一验证 = 
 发布链：2f6bc7e → bot 1765de2（31 张基线）→ 05c5922 空提交 → CI 全绿 → deploy 成功（版本 f2f5efe1）；bf93d6c → bot c9b2fd5（导入页 4 张基线）→ ba715a4 → CI 被认证卡盖章偶发项拦下 → f60eaea → CI 全绿 → deploy 成功（版本 aa5ec8d4）。过程要点：① dispatch 基线前先确认 `git ls-remote` 与本地 HEAD 一致；② 基线 bot 提交落地前不要再推提交（bot 的 push 会被拒，基线轮静默跑在旧 head）；bot 提交落地后手头有实质提交就直接推，它本身会触发 CI，不必再补空提交；③ 出网探测用独立 Worker 名，验证完 `wrangler delete` 并确认边缘返回 404；④ 本地验证管理端写接口可用 `.dev.vars` 的 `ADMIN_DEV_AUTH_SECRET` + `x-telegram-user-id` 的开发态身份（仅 `ENVIRONMENT=development` 生效）；⑤ 仓库的 dash guard 在格式化阶段发现被改文件里有破折号会整份回退，改历史文档前先把文件里的破折号清掉。
 
 遗留：生产大厅仍有 23 个历史「等待中」目录行（11-26～12-17 创建，DO 侧早已回收）。按设计它们在玩家首次进入时自愈关闭；`/api/game/rooms/:id/state` 需要答卷者身份，无法匿名批量触发。后续可加定时 reconcile（逐个探 DO，`room_not_found` 即关闭）。
+
+## 2026-12-19 晚·问卷列表 500 修复（39c3384 已上线）
+
+用户反馈线上问卷界面无法显示。复现：`/s` 加载后停在「服务暂时不可用，请稍后重试。」，`GET /api/surveys` 返回 500 `internal_error`；`wrangler tail` 抓到 `D1_ERROR: too many SQL variables at offset 330: SQLITE_ERROR`。根因：D1 单条语句最多 100 个绑定参数，公开列表一次取 200 份（`LIMIT 200`），`resolveListCoinPrices` 把全部问卷 id 拼进一条 `survey_id IN (?,?,…)`；线上已发布问卷到 102 份后这条语句必炸。它与当天的界面改动无关，是数据量过百才触发的存量缺陷（同类问题此前在导出路径修过一次，见 `export.service.ts` 的 `ANSWER_BATCH` 注释）。
+
+修复（全部按 90 一批，与仓储层 `QUESTION_ID_BATCH_SIZE` 等保持一致）：
+
+1. `coin/unlock.service.ts` `resolveListCoinPrices`：访问配置与近 30 天完成量两条查询都分批，结果合并。这是恢复 `/api/surveys` 的那一处。
+2. `http/admin/surveys.ts` 批量内容分级、`survey-category.service.ts` 批量归类：选择器允许 200 份，改为每 90 份一条 UPDATE 放进同一个 `db.batch`，变更数累加。
+3. `series.repository.ts` 系列章节查询与章节计数：系列数没有上限，同样分批。
+4. 回归：`tests/unit/services/d1-bind-cap.test.ts` 用强制 100 绑定上限的 D1 桩（绑定数超限即抛线上原文）以及套同一上限的真 SQLite（102 份规模）覆盖以上四处；better-sqlite3 / node:sqlite 桩本身不会报这个错，所以此前所有测试都是绿的。
+
+验证：单测 306 文件 / 2660 用例；CI 三门禁全绿；deploy 成功（版本 f7f02268）。生产复验：`/api/surveys` 200（未确认年龄的访客可见 15 份，87 份分级内容按规则隐藏，7 个分类），`?q=` 搜索与 `/api/series` 均 200；IAB 打开 `/s` 正常渲染 15 张问卷卡，`/s/9157` 进入正常的登录引导。
+
+排查方法备忘：接口 500 且响应体只有 `internal_error` 时，用 `pnpm exec wrangler tail telegram-multimedia-survey-bot --format json` 一边监听一边打请求，异常原文在 `logs[].message` 里；日志是美化输出的 JSON，要逐段 `raw_decode` 解析。
